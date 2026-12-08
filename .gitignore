@@ -11,7 +11,6 @@ lerna-debug.log*
 # Rust & Cargo
 target/
 **/*.rs.bk
-Cargo.lock
 
 # Anchor
 .anchor/
@@ -44,3 +43,6 @@ wallets/
 *.sw?
 .idea/
 .vscode/
+
+# Surfpool
+.surfpool/
