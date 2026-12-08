@@ -3,6 +3,7 @@ use anchor_spl::token::{transfer, Token, TokenAccount, Transfer};
 
 use crate::constants::{CONTRIBUTION_SEED, POOL_SEED, VAULT_SEED};
 use crate::errors::PayPulseError;
+use crate::events::RefundClaimed;
 use crate::state::{ContributionRecord, Pool, PoolStatus};
 
 #[derive(Accounts)]
@@ -67,6 +68,12 @@ impl ClaimRefund<'_> {
             .total_refunded
             .checked_add(amount)
             .ok_or(PayPulseError::MathOverflow)?;
+
+        emit!(RefundClaimed {
+            pool: self.pool.key(),
+            contributor: self.contributor.key(),
+            amount,
+        });
 
         Ok(())
     }

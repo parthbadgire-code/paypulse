@@ -3,6 +3,7 @@ use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::constants::{POOL_SEED, VAULT_SEED};
 use crate::errors::PayPulseError;
+use crate::events::PoolCreated;
 use crate::state::{Pool, PoolStatus};
 
 #[derive(Accounts)]
@@ -64,6 +65,16 @@ impl CreatePool<'_> {
             status: PoolStatus::Funding,
             bump: bumps.pool,
             vault_bump: bumps.pool_vault,
+        });
+
+        emit!(PoolCreated {
+            pool: self.pool.key(),
+            organizer: self.pool.organizer,
+            recipient: self.pool.recipient,
+            usdc_mint: self.pool.usdc_mint,
+            pool_id,
+            target_amount,
+            deadline,
         });
 
         Ok(())

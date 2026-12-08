@@ -3,6 +3,7 @@ use anchor_spl::token::{transfer, Token, TokenAccount, Transfer};
 
 use crate::constants::{POOL_SEED, VAULT_SEED};
 use crate::errors::PayPulseError;
+use crate::events::PoolSettled;
 use crate::state::{Pool, PoolStatus};
 
 #[derive(Accounts)]
@@ -39,8 +40,15 @@ impl SettlePool<'_> {
         require!(self.pool.is_funding(), PayPulseError::PoolNotFunding);
         require!(self.pool.is_fully_funded(), PayPulseError::TargetNotReached);
 
-        self.pay_recipient(self.pool.total_contributed)?;
+        let amount = self.pool.total_contributed;
+        self.pay_recipient(amount)?;
         self.pool.status = PoolStatus::Settled;
+
+        emit!(PoolSettled {
+            pool: self.pool.key(),
+            recipient: self.pool.recipient,
+            amount,
+        });
 
         Ok(())
     }

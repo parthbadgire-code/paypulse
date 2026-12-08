@@ -2,6 +2,7 @@ use anchor_lang::prelude::*;
 
 use crate::constants::POOL_SEED;
 use crate::errors::PayPulseError;
+use crate::events::PoolExpired;
 use crate::state::{Pool, PoolStatus};
 
 #[derive(Accounts)]
@@ -31,6 +32,11 @@ impl ExpirePool<'_> {
         );
 
         self.pool.status = PoolStatus::Expired;
+
+        emit!(PoolExpired {
+            pool: self.pool.key(),
+            total_contributed: self.pool.total_contributed,
+        });
 
         Ok(())
     }

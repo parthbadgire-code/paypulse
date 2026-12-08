@@ -3,6 +3,7 @@ use anchor_spl::token::{transfer, Token, TokenAccount, Transfer};
 
 use crate::constants::{CONTRIBUTION_SEED, POOL_SEED, VAULT_SEED};
 use crate::errors::PayPulseError;
+use crate::events::ContributionMade;
 use crate::state::{ContributionRecord, Pool};
 
 #[derive(Accounts)]
@@ -75,6 +76,14 @@ impl Contribute<'_> {
             .checked_add(amount)
             .ok_or(PayPulseError::MathOverflow)?;
         record.bump = bumps.contribution_record;
+
+        emit!(ContributionMade {
+            pool: pool.key(),
+            contributor: record.contributor,
+            amount,
+            contributor_total: record.amount,
+            pool_total: pool.total_contributed,
+        });
 
         Ok(())
     }
