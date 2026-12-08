@@ -9,20 +9,26 @@
   ],
   "scripts": {
     "anchor:build": "anchor build",
-    "anchor:test": "anchor test",
+    "localnet": "surfpool start --no-tui --no-deploy",
+    "localnet:deploy": "solana program deploy --use-rpc --url localhost --program-id target/deploy/paypulse-keypair.json target/deploy/paypulse.so",
+    "anchor:test": "anchor build && yarn localnet:deploy && anchor test --skip-local-validator --skip-build --skip-deploy",
+    "format": "cargo fmt --all && prettier --write \"tests/**/*.ts\"",
+    "lint": "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && prettier --check \"tests/**/*.ts\"",
     "dev": "yarn --cwd app dev",
     "build": "yarn --cwd app build",
-    "lint": "yarn --cwd app lint"
+    "app:lint": "yarn --cwd app lint"
   },
   "devDependencies": {
-    "@coral-xyz/anchor": "^0.30.1",
+    "@coral-xyz/anchor": "^0.32.1",
     "@solana/spl-token": "^0.4.9",
     "@solana/web3.js": "^1.95.8",
     "@types/bn.js": "^5.1.5",
     "@types/chai": "^4.3.16",
     "@types/mocha": "^10.0.7",
+    "@types/node": "^20.14.0",
     "chai": "^4.3.4",
     "mocha": "^10.4.0",
+    "prettier": "^3.3.3",
     "ts-mocha": "^10.0.0",
     "typescript": "^5.5.4"
   }
