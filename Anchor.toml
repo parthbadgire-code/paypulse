@@ -7,10 +7,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-paypulse = "PayPu1se11111111111111111111111111111111111"
+paypulse = "ESojaci83vnvNHYboJEuE2RPnZneC9yX6q7zMUPDuF1n"
 
 [programs.devnet]
-paypulse = "PayPu1se11111111111111111111111111111111111"
+paypulse = "ESojaci83vnvNHYboJEuE2RPnZneC9yX6q7zMUPDuF1n"
 
 [provider]
 cluster = "localnet"

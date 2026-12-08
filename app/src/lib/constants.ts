@@ -1,7 +1,7 @@
 import { PublicKey } from "@solana/web3.js";
 
 export const PROGRAM_ID = new PublicKey(
-  process.env.NEXT_PUBLIC_PROGRAM_ID || "PayPu1se11111111111111111111111111111111111"
+  process.env.NEXT_PUBLIC_PROGRAM_ID || "ESojaci83vnvNHYboJEuE2RPnZneC9yX6q7zMUPDuF1n"
 );
 
 // Solana Devnet USDC Mint
