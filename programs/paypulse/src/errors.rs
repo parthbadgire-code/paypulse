@@ -40,4 +40,7 @@ pub enum PayPulseError {
 
     #[msg("No refundable balance found or refund has already been claimed.")]
     NothingToRefund,
+
+    #[msg("Arithmetic overflow.")]
+    MathOverflow,
 }

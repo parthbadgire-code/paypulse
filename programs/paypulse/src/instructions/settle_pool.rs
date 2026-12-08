@@ -7,31 +7,27 @@ use crate::state::{Pool, PoolStatus};
 
 #[derive(Accounts)]
 pub struct SettlePool<'info> {
-    #[account(
-        mut,
-        constraint = recipient.key() == pool.recipient @ PayPulseError::UnauthorizedRecipient
-    )]
     pub recipient: Signer<'info>,
 
     #[account(
         mut,
         seeds = [POOL_SEED, pool.organizer.as_ref(), &pool.pool_id.to_le_bytes()],
-        bump = pool.bump
+        bump = pool.bump,
+        has_one = recipient @ PayPulseError::UnauthorizedRecipient
     )]
     pub pool: Account<'info, Pool>,
 
     #[account(
         mut,
         seeds = [VAULT_SEED, pool.key().as_ref()],
-        bump = pool.vault_bump,
-        constraint = pool_vault.mint == pool.usdc_mint
+        bump = pool.vault_bump
     )]
     pub pool_vault: Account<'info, TokenAccount>,
 
     #[account(
         mut,
-        constraint = recipient_usdc.mint == pool.usdc_mint,
-        constraint = recipient_usdc.owner == recipient.key()
+        token::mint = pool.usdc_mint,
+        token::authority = recipient
     )]
     pub recipient_usdc: Account<'info, TokenAccount>,
 

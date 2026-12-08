@@ -20,15 +20,14 @@ pub struct Contribute<'info> {
     #[account(
         mut,
         seeds = [VAULT_SEED, pool.key().as_ref()],
-        bump = pool.vault_bump,
-        constraint = pool_vault.mint == pool.usdc_mint
+        bump = pool.vault_bump
     )]
     pub pool_vault: Account<'info, TokenAccount>,
 
     #[account(
         mut,
-        constraint = contributor_usdc.mint == pool.usdc_mint,
-        constraint = contributor_usdc.owner == contributor.key()
+        token::mint = pool.usdc_mint,
+        token::authority = contributor
     )]
     pub contributor_usdc: Account<'info, TokenAccount>,
 
@@ -66,13 +65,15 @@ impl Contribute<'_> {
         pool.total_contributed = pool
             .total_contributed
             .checked_add(amount)
-            .ok_or(PayPulseError::ContributionExceedsTarget)?;
+            .ok_or(PayPulseError::MathOverflow)?;
 
         let record = &mut self.contribution_record;
         record.pool = pool.key();
         record.contributor = self.contributor.key();
-        record.amount = record.amount.checked_add(amount).unwrap();
-        record.refunded = false;
+        record.amount = record
+            .amount
+            .checked_add(amount)
+            .ok_or(PayPulseError::MathOverflow)?;
         record.bump = bumps.contribution_record;
 
         Ok(())

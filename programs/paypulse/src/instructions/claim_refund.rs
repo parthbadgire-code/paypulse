@@ -7,7 +7,6 @@ use crate::state::{ContributionRecord, Pool, PoolStatus};
 
 #[derive(Accounts)]
 pub struct ClaimRefund<'info> {
-    #[account(mut)]
     pub contributor: Signer<'info>,
 
     #[account(
@@ -20,23 +19,28 @@ pub struct ClaimRefund<'info> {
     #[account(
         mut,
         seeds = [VAULT_SEED, pool.key().as_ref()],
-        bump = pool.vault_bump,
-        constraint = pool_vault.mint == pool.usdc_mint
+        bump = pool.vault_bump
     )]
     pub pool_vault: Account<'info, TokenAccount>,
 
     #[account(
         mut,
-        constraint = contributor_usdc.mint == pool.usdc_mint,
-        constraint = contributor_usdc.owner == contributor.key()
+        token::mint = pool.usdc_mint,
+        token::authority = contributor
     )]
     pub contributor_usdc: Account<'info, TokenAccount>,
 
+    // Seeded from the stored contributor, not the signer, so a caller who
+    // passes someone else's record is refused with `UnauthorizedContributor`.
     #[account(
         mut,
-        seeds = [CONTRIBUTION_SEED, pool.key().as_ref(), contributor.key().as_ref()],
+        seeds = [
+            CONTRIBUTION_SEED,
+            pool.key().as_ref(),
+            contribution_record.contributor.as_ref()
+        ],
         bump = contribution_record.bump,
-        constraint = contribution_record.contributor == contributor.key() @ PayPulseError::UnauthorizedContributor
+        has_one = contributor @ PayPulseError::UnauthorizedContributor
     )]
     pub contribution_record: Account<'info, ContributionRecord>,
 
@@ -62,7 +66,7 @@ impl ClaimRefund<'_> {
             .pool
             .total_refunded
             .checked_add(amount)
-            .ok_or(PayPulseError::NothingToRefund)?;
+            .ok_or(PayPulseError::MathOverflow)?;
 
         Ok(())
     }
