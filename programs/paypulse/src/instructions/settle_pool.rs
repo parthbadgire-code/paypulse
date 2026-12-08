@@ -1,5 +1,7 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::token::{transfer, Token, TokenAccount, Transfer};
+
+use crate::constants::{POOL_SEED, VAULT_SEED};
 use crate::errors::PayPulseError;
 use crate::state::{Pool, PoolStatus};
 
@@ -13,14 +15,14 @@ pub struct SettlePool<'info> {
 
     #[account(
         mut,
-        seeds = [b"pool", pool.organizer.as_ref(), &pool.pool_id.to_le_bytes()],
+        seeds = [POOL_SEED, pool.organizer.as_ref(), &pool.pool_id.to_le_bytes()],
         bump = pool.bump
     )]
     pub pool: Account<'info, Pool>,
 
     #[account(
         mut,
-        seeds = [b"vault", pool.key().as_ref()],
+        seeds = [VAULT_SEED, pool.key().as_ref()],
         bump = pool.vault_bump,
         constraint = pool_vault.mint == pool.usdc_mint
     )]
@@ -36,37 +38,39 @@ pub struct SettlePool<'info> {
     pub token_program: Program<'info, Token>,
 }
 
-pub fn handler(ctx: Context<SettlePool>) -> Result<()> {
-    let pool = &mut ctx.accounts.pool;
+impl SettlePool<'_> {
+    pub fn settle_pool(&mut self) -> Result<()> {
+        require!(self.pool.is_funding(), PayPulseError::PoolNotFunding);
+        require!(self.pool.is_fully_funded(), PayPulseError::TargetNotReached);
 
-    require!(pool.status == PoolStatus::Funding, PayPulseError::PoolNotFunding);
-    require!(
-        pool.total_contributed == pool.target_amount,
-        PayPulseError::TargetNotReached
-    );
+        self.pay_recipient(self.pool.total_contributed)?;
+        self.pool.status = PoolStatus::Settled;
 
-    let amount_to_transfer = pool.total_contributed;
+        Ok(())
+    }
 
-    // Seeds for signing from pool PDA
-    let pool_id_bytes = pool.pool_id.to_le_bytes();
-    let seeds = &[
-        b"pool",
-        pool.organizer.as_ref(),
-        pool_id_bytes.as_ref(),
-        &[pool.bump],
-    ];
-    let signer = &[&seeds[..]];
+    fn pay_recipient(&self, amount: u64) -> Result<()> {
+        let pool_id = self.pool.pool_id.to_le_bytes();
+        let signer_seeds: &[&[&[u8]]] = &[&[
+            POOL_SEED,
+            self.pool.organizer.as_ref(),
+            &pool_id,
+            &[self.pool.bump],
+        ]];
 
-    let cpi_accounts = Transfer {
-        from: ctx.accounts.pool_vault.to_account_info(),
-        to: ctx.accounts.recipient_usdc.to_account_info(),
-        authority: pool.to_account_info(),
-    };
-    let cpi_program = ctx.accounts.token_program.to_account_info();
-    let cpi_ctx = CpiContext::new_with_signer(cpi_program, cpi_accounts, signer);
-    token::transfer(cpi_ctx, amount_to_transfer)?;
+        let accounts = Transfer {
+            from: self.pool_vault.to_account_info(),
+            to: self.recipient_usdc.to_account_info(),
+            authority: self.pool.to_account_info(),
+        };
 
-    pool.status = PoolStatus::Settled;
-
-    Ok(())
+        transfer(
+            CpiContext::new_with_signer(
+                self.token_program.to_account_info(),
+                accounts,
+                signer_seeds,
+            ),
+            amount,
+        )
+    }
 }

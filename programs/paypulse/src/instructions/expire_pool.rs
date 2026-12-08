@@ -1,4 +1,6 @@
 use anchor_lang::prelude::*;
+
+use crate::constants::POOL_SEED;
 use crate::errors::PayPulseError;
 use crate::state::{Pool, PoolStatus};
 
@@ -8,26 +10,28 @@ pub struct ExpirePool<'info> {
 
     #[account(
         mut,
-        seeds = [b"pool", pool.organizer.as_ref(), &pool.pool_id.to_le_bytes()],
+        seeds = [POOL_SEED, pool.organizer.as_ref(), &pool.pool_id.to_le_bytes()],
         bump = pool.bump
     )]
     pub pool: Account<'info, Pool>,
 }
 
-pub fn handler(ctx: Context<ExpirePool>) -> Result<()> {
-    let pool = &mut ctx.accounts.pool;
+impl ExpirePool<'_> {
+    pub fn expire_pool(&mut self) -> Result<()> {
+        require!(self.pool.is_funding(), PayPulseError::PoolNotFunding);
 
-    require!(pool.status == PoolStatus::Funding, PayPulseError::PoolNotFunding);
+        let now = Clock::get()?.unix_timestamp;
+        require!(
+            self.pool.deadline_reached(now),
+            PayPulseError::DeadlineNotReached
+        );
+        require!(
+            !self.pool.is_fully_funded(),
+            PayPulseError::TargetAlreadyReached
+        );
 
-    let current_time = Clock::get()?.unix_timestamp;
-    require!(current_time >= pool.deadline, PayPulseError::DeadlineNotReached);
+        self.pool.status = PoolStatus::Expired;
 
-    require!(
-        pool.total_contributed < pool.target_amount,
-        PayPulseError::TargetAlreadyReached
-    );
-
-    pool.status = PoolStatus::Expired;
-
-    Ok(())
+        Ok(())
+    }
 }

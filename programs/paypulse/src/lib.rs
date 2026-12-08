@@ -1,5 +1,12 @@
+//! PayPulse: conditional group payments.
+//!
+//! Contributors pool USDC toward a fixed target. If the target is met, the
+//! designated recipient claims all of it; if the deadline arrives first, each
+//! contributor reclaims their own deposit. The organizer never has custody.
+
 use anchor_lang::prelude::*;
 
+pub mod constants;
 pub mod errors;
 pub mod instructions;
 pub mod state;
@@ -12,33 +19,34 @@ declare_id!("ESojaci83vnvNHYboJEuE2RPnZneC9yX6q7zMUPDuF1n");
 pub mod paypulse {
     use super::*;
 
-    /// IX-01: Create a conditional group payment pool
+    /// IX-01: open a pool with a target, a deadline and a recipient.
     pub fn create_pool(
         ctx: Context<CreatePool>,
         pool_id: u64,
         target_amount: u64,
         deadline: i64,
     ) -> Result<()> {
-        instructions::create_pool::handler(ctx, pool_id, target_amount, deadline)
+        ctx.accounts
+            .create_pool(pool_id, target_amount, deadline, &ctx.bumps)
     }
 
-    /// IX-02: Deposit USDC towards the pool target
+    /// IX-02: deposit USDC into a pool that is still funding.
     pub fn contribute(ctx: Context<Contribute>, amount: u64) -> Result<()> {
-        instructions::contribute::handler(ctx, amount)
+        ctx.accounts.contribute(amount, &ctx.bumps)
     }
 
-    /// IX-03: Settle fully funded pool directly to designated recipient
+    /// IX-03: pay a fully funded pool out to its recipient.
     pub fn settle_pool(ctx: Context<SettlePool>) -> Result<()> {
-        instructions::settle_pool::handler(ctx)
+        ctx.accounts.settle_pool()
     }
 
-    /// IX-04: Mark an underfunded pool as expired once deadline has passed
+    /// IX-04: mark an underfunded pool expired once its deadline has arrived.
     pub fn expire_pool(ctx: Context<ExpirePool>) -> Result<()> {
-        instructions::expire_pool::handler(ctx)
+        ctx.accounts.expire_pool()
     }
 
-    /// IX-05: Claim full individual deposit refund from an expired pool
+    /// IX-05: return a contributor's deposit from an expired pool.
     pub fn claim_refund(ctx: Context<ClaimRefund>) -> Result<()> {
-        instructions::claim_refund::handler(ctx)
+        ctx.accounts.claim_refund()
     }
 }

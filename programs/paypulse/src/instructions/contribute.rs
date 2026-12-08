@@ -1,7 +1,9 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::token::{transfer, Token, TokenAccount, Transfer};
+
+use crate::constants::{CONTRIBUTION_SEED, POOL_SEED, VAULT_SEED};
 use crate::errors::PayPulseError;
-use crate::state::{ContributionRecord, Pool, PoolStatus};
+use crate::state::{ContributionRecord, Pool};
 
 #[derive(Accounts)]
 pub struct Contribute<'info> {
@@ -10,14 +12,14 @@ pub struct Contribute<'info> {
 
     #[account(
         mut,
-        seeds = [b"pool", pool.organizer.as_ref(), &pool.pool_id.to_le_bytes()],
+        seeds = [POOL_SEED, pool.organizer.as_ref(), &pool.pool_id.to_le_bytes()],
         bump = pool.bump
     )]
     pub pool: Account<'info, Pool>,
 
     #[account(
         mut,
-        seeds = [b"vault", pool.key().as_ref()],
+        seeds = [VAULT_SEED, pool.key().as_ref()],
         bump = pool.vault_bump,
         constraint = pool_vault.mint == pool.usdc_mint
     )]
@@ -33,8 +35,8 @@ pub struct Contribute<'info> {
     #[account(
         init_if_needed,
         payer = contributor,
-        space = ContributionRecord::LEN,
-        seeds = [b"contribution", pool.key().as_ref(), contributor.key().as_ref()],
+        space = 8 + ContributionRecord::INIT_SPACE,
+        seeds = [CONTRIBUTION_SEED, pool.key().as_ref(), contributor.key().as_ref()],
         bump
     )]
     pub contribution_record: Account<'info, ContributionRecord>,
@@ -43,44 +45,49 @@ pub struct Contribute<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn handler(ctx: Context<Contribute>, amount: u64) -> Result<()> {
-    require!(amount > 0, PayPulseError::ZeroContributionAmount);
+impl Contribute<'_> {
+    pub fn contribute(&mut self, amount: u64, bumps: &ContributeBumps) -> Result<()> {
+        require!(amount > 0, PayPulseError::ZeroContributionAmount);
+        require!(self.pool.is_funding(), PayPulseError::PoolNotFunding);
 
-    let pool = &mut ctx.accounts.pool;
-    require!(pool.status == PoolStatus::Funding, PayPulseError::PoolNotFunding);
+        let now = Clock::get()?.unix_timestamp;
+        require!(
+            !self.pool.deadline_reached(now),
+            PayPulseError::PoolDeadlinePassed
+        );
+        require!(
+            amount <= self.pool.remaining_amount(),
+            PayPulseError::ContributionExceedsTarget
+        );
 
-    let current_time = Clock::get()?.unix_timestamp;
-    require!(current_time < pool.deadline, PayPulseError::PoolDeadlinePassed);
+        self.deposit(amount)?;
 
-    let remaining_target = pool
-        .target_amount
-        .checked_sub(pool.total_contributed)
-        .ok_or(PayPulseError::ContributionExceedsTarget)?;
-    require!(amount <= remaining_target, PayPulseError::ContributionExceedsTarget);
+        let pool = &mut self.pool;
+        pool.total_contributed = pool
+            .total_contributed
+            .checked_add(amount)
+            .ok_or(PayPulseError::ContributionExceedsTarget)?;
 
-    // Transfer USDC from contributor to pool vault
-    let cpi_accounts = Transfer {
-        from: ctx.accounts.contributor_usdc.to_account_info(),
-        to: ctx.accounts.pool_vault.to_account_info(),
-        authority: ctx.accounts.contributor.to_account_info(),
-    };
-    let cpi_program = ctx.accounts.token_program.to_account_info();
-    let cpi_ctx = CpiContext::new(cpi_program, cpi_accounts);
-    token::transfer(cpi_ctx, amount)?;
+        let record = &mut self.contribution_record;
+        record.pool = pool.key();
+        record.contributor = self.contributor.key();
+        record.amount = record.amount.checked_add(amount).unwrap();
+        record.refunded = false;
+        record.bump = bumps.contribution_record;
 
-    // Increment pool cumulative contributions
-    pool.total_contributed = pool
-        .total_contributed
-        .checked_add(amount)
-        .ok_or(PayPulseError::ContributionExceedsTarget)?;
+        Ok(())
+    }
 
-    // Record or increment contributor deposit
-    let record = &mut ctx.accounts.contribution_record;
-    record.pool = pool.key();
-    record.contributor = ctx.accounts.contributor.key();
-    record.amount = record.amount.checked_add(amount).unwrap();
-    record.refunded = false;
-    record.bump = ctx.bumps.contribution_record;
+    fn deposit(&self, amount: u64) -> Result<()> {
+        let accounts = Transfer {
+            from: self.contributor_usdc.to_account_info(),
+            to: self.pool_vault.to_account_info(),
+            authority: self.contributor.to_account_info(),
+        };
 
-    Ok(())
+        transfer(
+            CpiContext::new(self.token_program.to_account_info(), accounts),
+            amount,
+        )
+    }
 }
