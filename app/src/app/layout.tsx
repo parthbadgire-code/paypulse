@@ -1,31 +1,34 @@
 import type { Metadata } from "next";
+import type { CSSProperties, ReactNode } from "react";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
+import { AppProviders } from "@/components/providers/app-providers";
+import { site } from "@/config/site";
+import { gabarito, onest } from "@/lib/fonts";
+import { BEAT } from "@/lib/motion";
 import "./globals.css";
-import { WalletContextProvider } from "@/components/WalletContextProvider";
-import { Navbar } from "@/components/Navbar";
 
 export const metadata: Metadata = {
-  title: "PayPulse - Conditional Group Payment Protocol",
-  description:
-    "Pool USDC with your group towards a shared payment target on Solana with non-custodial, trustless conditional settlement.",
+  title: { default: site.title, template: `%s · ${site.name}` },
+  description: site.description,
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+/** CSS animations read the same tempo as the scripted ones. */
+const tempo = { "--beat": `${BEAT}s` } as CSSProperties;
+
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col">
-        <WalletContextProvider>
-          <Navbar />
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            {children}
-          </main>
-          <footer className="border-t border-zinc-900 py-6 text-center text-xs text-zinc-500">
-            PayPulse Protocol • Built on Solana
-          </footer>
-        </WalletContextProvider>
+    <html
+      lang="en"
+      className={`${gabarito.variable} ${onest.variable}`}
+      style={tempo}
+    >
+      <body className="flex min-h-dvh flex-col">
+        <AppProviders>
+          <SiteHeader />
+          <main className="flex-1">{children}</main>
+          <SiteFooter />
+        </AppProviders>
       </body>
     </html>
   );
