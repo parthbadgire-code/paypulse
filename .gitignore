@@ -20,7 +20,13 @@ test-ledger/
 app/.next/
 app/out/
 app/build/
+app/next-env.d.ts
+app/tsconfig.tsbuildinfo
 .vercel
+
+# Design tooling scratch files
+app/.impeccable/questions/
+app/.impeccable/review/
 
 # Environment variables & local secrets
 .env
