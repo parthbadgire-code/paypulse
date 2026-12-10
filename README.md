@@ -2,7 +2,7 @@
 
 [![Solana](https://img.shields.io/badge/Solana-Anchor-purple.svg)](https://solana.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Framework](https://img.shields.io/badge/Framework-Next.js%2014-black.svg)](https://nextjs.org)
+[![Framework](https://img.shields.io/badge/Framework-Next.js%2015-black.svg)](https://nextjs.org)
 
 PayPulse lets a group pool USDC toward a shared payment without trusting an
 organizer with the money. A pool has a fixed target, a deadline and a
@@ -551,7 +551,14 @@ paypulse/
 │   ├── claim_refund.test.ts    # REQ-20..24
 │   ├── invariants.test.ts      # REQ-25..27, randomized against a reference model
 │   └── support/                # Clock travel, mock USDC, pool helpers, model
-├── app/                        # Next.js 14 frontend
+├── app/                        # Next.js 15 frontend (React 19, Tailwind 4, shadcn/ui)
+│   └── src/
+│       ├── app/                # Routes: landing, /pools, /create, /pool/[address]
+│       ├── components/         # ui (shadcn), chat, pool, landing and one folder per screen
+│       ├── config/             # Cluster (localnet or devnet), site and test wallets
+│       ├── content/            # All copy and example conversations
+│       ├── hooks/              # Data and transaction hooks (TanStack Query)
+│       └── lib/                # Program client, PDAs, formatting, chain clock
 ├── Anchor.toml
 ├── Cargo.toml
 └── package.json
@@ -616,11 +623,52 @@ yarn lint
 yarn format
 ```
 
-### Run Frontend
+### Run the frontend on localnet
+The app talks to the local Surfpool validator by default, so the whole product
+can be used without devnet tokens or a browser wallet.
+
+Start the validator and deploy the program (two terminals, as above):
+```bash
+yarn localnet
+```
+```bash
+anchor build && yarn localnet:deploy
+```
+
+Then start the app:
 ```bash
 yarn dev
 ```
-Open [http://localhost:3000](http://localhost:3000) to view the application.
+Open [http://localhost:3000](http://localhost:3000).
+
+- **Wallets.** On localnet the connect dialog offers three test wallets (Maya,
+  Dev and Sam). Their keys are generated in the browser and kept in local
+  storage; they exist only for local testing. Installed wallets such as Phantom
+  also appear if they are pointed at `http://127.0.0.1:8899`.
+- **Test funds.** The wallet menu has "Get 1,000 test USDC". It airdrops SOL and
+  sets a USDC balance with Surfpool's `surfnet_setTokenAccount`. Surfpool forks
+  mainnet, so the mint is the real USDC mint address.
+- **Deadlines.** To see a pool miss its deadline, move the validator's clock
+  forward. The app reads the validator's clock, so it follows along:
+  ```bash
+  curl -s http://127.0.0.1:8899 -H 'content-type: application/json' -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"surfnet_timeTravel\",\"params\":[{\"absoluteTimestamp\":$(( ($(date +%s) + 7200) * 1000 ))}]}"
+  ```
+- **After changing the program.** `yarn idl:sync` copies the fresh IDL and types
+  into the app.
+
+### Run the frontend against devnet
+Copy `app/.env.example` to `app/.env.local` and set:
+```bash
+NEXT_PUBLIC_SOLANA_CLUSTER=devnet
+```
+The test wallets and the faucet are hidden on devnet; connect a real wallet that
+holds devnet USDC. The program must be deployed to devnet first.
+
+### Frontend checks
+```bash
+yarn app:lint
+yarn build
+```
 
 ---
 
