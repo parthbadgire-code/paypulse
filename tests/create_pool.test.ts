@@ -6,7 +6,13 @@ import { chainTime, DAY, HOUR } from "./support/clock";
 import { connection } from "./support/env";
 import { expectError } from "./support/expect";
 import { findPool } from "./support/pda";
-import { createPool, fetchPool, openPool, statusOf } from "./support/pools";
+import {
+  createPool,
+  DEFAULT_TITLE,
+  fetchPool,
+  openPool,
+  statusOf,
+} from "./support/pools";
 import { Actor, createActor, createUsdcMint, usdc } from "./support/tokens";
 
 describe("UC-01 create_pool", () => {
@@ -32,9 +38,11 @@ describe("UC-01 create_pool", () => {
       poolId: new BN(7),
       target: usdc(500),
       deadline,
+      title: "Ski trip cabin",
     });
 
     const pool = await fetchPool(fixture);
+    expect(pool.title).to.equal("Ski trip cabin");
     expect(statusOf(pool)).to.equal("funding");
     expect(pool.totalContributed.toNumber()).to.equal(0);
     expect(pool.totalRefunded.toNumber()).to.equal(0);
@@ -66,6 +74,7 @@ describe("UC-01 create_pool", () => {
         poolId,
         target: 0,
         deadline: (await chainTime()) + DAY,
+        title: DEFAULT_TITLE,
       }),
       "InvalidTargetAmount",
     );
@@ -83,6 +92,7 @@ describe("UC-01 create_pool", () => {
         poolId: new BN(1),
         target: usdc(500),
         deadline: (await chainTime()) - HOUR,
+        title: DEFAULT_TITLE,
       }),
       "DeadlineInPast",
     );
@@ -97,8 +107,41 @@ describe("UC-01 create_pool", () => {
         poolId: new BN(1),
         target: usdc(500),
         deadline: await chainTime(),
+        title: DEFAULT_TITLE,
       }),
       "DeadlineInPast",
     );
+  });
+
+  describe("title", () => {
+    /** Opens an otherwise valid pool with the given title. */
+    function openTitled(title: string) {
+      return openPool(mint, { organizer, recipient, title });
+    }
+
+    it("REQ-28: refuses an empty title", async () => {
+      await expectError(openTitled(""), "EmptyTitle");
+    });
+
+    it("REQ-28: refuses a title of only whitespace", async () => {
+      await expectError(openTitled("   "), "EmptyTitle");
+    });
+
+    it("REQ-29: refuses a title longer than 64 bytes", async () => {
+      await expectError(openTitled("a".repeat(65)), "TitleTooLong");
+    });
+
+    it("REQ-29: counts the limit in bytes, not characters", async () => {
+      // 17 four-byte characters are 68 bytes.
+      await expectError(openTitled("🏡".repeat(17)), "TitleTooLong");
+    });
+
+    it("REQ-29: stores a title of exactly 64 bytes", async () => {
+      const title = "a".repeat(64);
+
+      const pool = await fetchPool(await openTitled(title));
+
+      expect(pool.title).to.equal(title);
+    });
   });
 });

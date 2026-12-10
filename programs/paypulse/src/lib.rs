@@ -20,15 +20,16 @@ declare_id!("ESojaci83vnvNHYboJEuE2RPnZneC9yX6q7zMUPDuF1n");
 pub mod paypulse {
     use super::*;
 
-    /// IX-01: open a pool with a target, a deadline and a recipient.
+    /// IX-01: open a titled pool with a target, a deadline and a recipient.
     pub fn create_pool(
         ctx: Context<CreatePool>,
         pool_id: u64,
         target_amount: u64,
         deadline: i64,
+        title: String,
     ) -> Result<()> {
         ctx.accounts
-            .create_pool(pool_id, target_amount, deadline, &ctx.bumps)
+            .create_pool(pool_id, target_amount, deadline, title, &ctx.bumps)
     }
 
     /// IX-02: deposit USDC into a pool that is still funding.

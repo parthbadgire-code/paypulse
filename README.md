@@ -141,6 +141,7 @@ erDiagram
         PoolStatus status
         u8 bump
         u8 vault_bump
+        String title
     }
     POOL_VAULT {
         Pubkey mint
@@ -190,7 +191,7 @@ sequenceDiagram
     participant P as PayPulse program
     participant V as Pool vault
 
-    O->>P: create_pool(pool_id, target, deadline)
+    O->>P: create_pool(pool_id, target, deadline, title)
     P->>V: create empty vault
     loop until total equals target
         C->>P: contribute(amount)
@@ -232,7 +233,7 @@ read from the cluster clock.
 
 | ID | Instruction | Signer | Purpose |
 |---|---|---|---|
-| IX-01 | `create_pool(pool_id, target_amount, deadline)` | Organizer | Open a pool and its vault. |
+| IX-01 | `create_pool(pool_id, target_amount, deadline, title)` | Organizer | Open a titled pool and its vault. |
 | IX-02 | `contribute(amount)` | Contributor | Deposit USDC into a funding pool. |
 | IX-03 | `settle_pool()` | Recipient | Pay a fully funded pool to its recipient. |
 | IX-04 | `expire_pool()` | Any signer | Mark an underfunded pool expired after its deadline. |
@@ -241,7 +242,7 @@ read from the cluster clock.
 Checks are listed in the order the program runs them, so the first one that
 fails decides the error.
 
-#### IX-01 `create_pool(pool_id: u64, target_amount: u64, deadline: i64)`
+#### IX-01 `create_pool(pool_id: u64, target_amount: u64, deadline: i64, title: String)`
 
 | Account | Type | Notes |
 |---|---|---|
@@ -255,9 +256,11 @@ fails decides the error.
 | Check | Error |
 |---|---|
 | `target_amount > 0` | `InvalidTargetAmount` |
+| `title` has a character that is not whitespace | `EmptyTitle` |
+| `title` is at most 64 bytes of UTF-8 | `TitleTooLong` |
 | `deadline > now` | `DeadlineInPast` |
 
-Effect: the pool is recorded as `Funding` with nothing contributed. Emits `PoolCreated`.
+Effect: the pool is recorded as `Funding` with nothing contributed, under the given title. Emits `PoolCreated`.
 
 #### IX-02 `contribute(amount: u64)`
 
@@ -338,7 +341,7 @@ Emits `RefundClaimed`.
 
 ### 4.2 Account data
 
-**`Pool`** (147 bytes including the 8-byte discriminator)
+**`Pool`** (215 bytes including the 8-byte discriminator)
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -353,6 +356,7 @@ Emits `RefundClaimed`.
 | `status` | `PoolStatus` | `Funding`, `Settled` or `Expired`. |
 | `bump` | `u8` | Bump of the pool PDA. |
 | `vault_bump` | `u8` | Bump of the vault PDA. |
+| `title` | `String` (up to 64 bytes) | What the pool is for, as the organizer named it. Never empty, fixed at creation. |
 
 **`ContributionRecord`** (82 bytes including the 8-byte discriminator)
 
@@ -382,12 +386,14 @@ Emits `RefundClaimed`.
 | 6011 | `PoolNotExpired` | A refund is claimed from a pool that is not expired. |
 | 6012 | `NothingToRefund` | A refund was already claimed, or nothing was recorded. |
 | 6013 | `MathOverflow` | A running total would overflow. |
+| 6014 | `EmptyTitle` | A pool is created with an empty or whitespace-only title. |
+| 6015 | `TitleTooLong` | A pool is created with a title longer than 64 bytes. |
 
 ### 4.4 Events
 
 | Event | Emitted by | Fields |
 |---|---|---|
-| `PoolCreated` | `create_pool` | `pool`, `organizer`, `recipient`, `usdc_mint`, `pool_id`, `target_amount`, `deadline` |
+| `PoolCreated` | `create_pool` | `pool`, `organizer`, `recipient`, `usdc_mint`, `pool_id`, `target_amount`, `deadline`, `title` |
 | `ContributionMade` | `contribute` | `pool`, `contributor`, `amount`, `contributor_total`, `pool_total` |
 | `PoolSettled` | `settle_pool` | `pool`, `recipient`, `amount` |
 | `PoolExpired` | `expire_pool` | `pool`, `total_contributed` |
@@ -439,6 +445,8 @@ named after the requirement it checks.
 | REQ-25 | Rule | Pool custody always equals recorded contributions minus settled and refunded payouts. | IX-01, 02, 03, 05 | `invariants.test.ts` |
 | REQ-26 | Rule | A pool never enters both the settled and the expired state. | IX-03, 04 | `invariants.test.ts` |
 | REQ-27 | Rule | An organizer can never withdraw or redirect pooled funds, unless they are also the recipient of a settled pool or a contributor claiming their own refund. | IX-03, 05 | `invariants.test.ts` |
+| REQ-28 | Refusal | A pool without a title, or with a title of only whitespace, is refused. | IX-01 | `create_pool.test.ts` |
+| REQ-29 | Refusal | A pool whose title is longer than 64 bytes is refused. | IX-01 | `create_pool.test.ts` |
 
 ### How the rules are tested
 
@@ -536,7 +544,7 @@ paypulse/
 │       ├── expire_pool.rs      # IX-04: Mark an underfunded pool expired
 │       └── claim_refund.rs     # IX-05: Refund a contributor's deposit
 ├── tests/
-│   ├── create_pool.test.ts     # REQ-01..03
+│   ├── create_pool.test.ts     # REQ-01..03, 28, 29
 │   ├── contribute.test.ts      # REQ-04..10
 │   ├── settle_pool.test.ts     # REQ-11..15
 │   ├── expire_pool.test.ts     # REQ-16..19

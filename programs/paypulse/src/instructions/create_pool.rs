@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{Mint, Token, TokenAccount};
 
-use crate::constants::{POOL_SEED, VAULT_SEED};
+use crate::constants::{MAX_TITLE_LEN, POOL_SEED, VAULT_SEED};
 use crate::errors::PayPulseError;
 use crate::events::PoolCreated;
 use crate::state::{Pool, PoolStatus};
@@ -46,9 +46,15 @@ impl CreatePool<'_> {
         pool_id: u64,
         target_amount: u64,
         deadline: i64,
+        title: String,
         bumps: &CreatePoolBumps,
     ) -> Result<()> {
         require!(target_amount > 0, PayPulseError::InvalidTargetAmount);
+        require!(!title.trim().is_empty(), PayPulseError::EmptyTitle);
+        require!(
+            title.len() <= MAX_TITLE_LEN as usize,
+            PayPulseError::TitleTooLong
+        );
 
         let now = Clock::get()?.unix_timestamp;
         require!(deadline > now, PayPulseError::DeadlineInPast);
@@ -65,6 +71,7 @@ impl CreatePool<'_> {
             status: PoolStatus::Funding,
             bump: bumps.pool,
             vault_bump: bumps.pool_vault,
+            title: title.clone(),
         });
 
         emit!(PoolCreated {
@@ -75,6 +82,7 @@ impl CreatePool<'_> {
             pool_id,
             target_amount,
             deadline,
+            title,
         });
 
         Ok(())

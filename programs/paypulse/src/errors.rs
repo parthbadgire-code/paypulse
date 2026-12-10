@@ -43,4 +43,10 @@ pub enum PayPulseError {
 
     #[msg("Arithmetic overflow.")]
     MathOverflow,
+
+    #[msg("Pool title must not be empty.")]
+    EmptyTitle,
+
+    #[msg("Pool title is longer than 64 bytes.")]
+    TitleTooLong,
 }

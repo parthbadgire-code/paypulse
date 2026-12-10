@@ -26,7 +26,11 @@ export interface CreatePoolParams {
   poolId: BN;
   target: number;
   deadline: number;
+  title: string;
 }
+
+/** Title given to pools whose test does not care what they are called. */
+export const DEFAULT_TITLE = "Lisbon villa";
 
 export interface OpenPoolOptions {
   organizer?: Actor;
@@ -36,6 +40,7 @@ export interface OpenPoolOptions {
   target?: number;
   /** Unix timestamp. Defaults to 24 hours from the validator's current time. */
   deadline?: number;
+  title?: string;
 }
 
 /** Sends `create_pool` exactly as given, without waiting on any defaults. */
@@ -43,7 +48,12 @@ export function createPool(params: CreatePoolParams): Promise<string> {
   const pool = findPool(params.organizer.publicKey, params.poolId);
 
   return program.methods
-    .createPool(params.poolId, new BN(params.target), new BN(params.deadline))
+    .createPool(
+      params.poolId,
+      new BN(params.target),
+      new BN(params.deadline),
+      params.title,
+    )
     .accountsStrict({
       organizer: params.organizer.publicKey,
       recipient: params.recipient,
@@ -67,6 +77,7 @@ export async function openPool(
   const poolId = options.poolId ?? new BN(1);
   const target = options.target ?? usdc(500);
   const deadline = options.deadline ?? (await chainTime()) + DAY;
+  const title = options.title ?? DEFAULT_TITLE;
 
   await createPool({
     organizer,
@@ -75,6 +86,7 @@ export async function openPool(
     poolId,
     target,
     deadline,
+    title,
   });
 
   const address = findPool(organizer.publicKey, poolId);

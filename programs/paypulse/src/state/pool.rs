@@ -1,5 +1,7 @@
 use anchor_lang::prelude::*;
 
+use crate::constants::MAX_TITLE_LEN;
+
 /// Lifecycle of a pool. `Settled` and `Expired` are terminal.
 #[derive(AnchorSerialize, AnchorDeserialize, InitSpace, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PoolStatus {
@@ -36,6 +38,9 @@ pub struct Pool {
     pub status: PoolStatus,
     pub bump: u8,
     pub vault_bump: u8,
+    /// What the pool is for, as the organizer named it. Never empty.
+    #[max_len(MAX_TITLE_LEN)]
+    pub title: String,
 }
 
 impl Pool {

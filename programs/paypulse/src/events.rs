@@ -9,6 +9,7 @@ pub struct PoolCreated {
     pub pool_id: u64,
     pub target_amount: u64,
     pub deadline: i64,
+    pub title: String,
 }
 
 #[event]
