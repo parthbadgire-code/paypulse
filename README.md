@@ -764,7 +764,8 @@ Open [http://localhost:3000](http://localhost:3000).
   sets a USDC balance with Surfpool's `surfnet_setTokenAccount`. Surfpool forks
   mainnet, so the mint is the real USDC mint address.
 - **Deadlines.** To see a pool miss its deadline, move the validator's clock
-  forward. The app reads the validator's clock, so it follows along:
+  forward. The app reads the validator's clock, so it follows along. Add 8
+  days (`+ 8*86400`) to see a full pool pass its grace period:
   ```bash
   curl -s http://127.0.0.1:8899 -H 'content-type: application/json' -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"surfnet_timeTravel\",\"params\":[{\"absoluteTimestamp\":$(( ($(date +%s) + 7200) * 1000 ))}]}"
   ```
@@ -777,7 +778,12 @@ Copy `app/.env.example` to `app/.env.local` and set:
 NEXT_PUBLIC_SOLANA_CLUSTER=devnet
 ```
 The test wallets and the faucet are hidden on devnet; connect a real wallet that
-holds devnet USDC. The program must be deployed to devnet first.
+holds devnet USDC. In a browser without a wallet, the connect dialog offers to
+open the page inside Phantom or Solflare, which is how it works on a phone. The
+program must be built with the `devnet` feature and deployed to devnet first.
+
+Set `NEXT_PUBLIC_SITE_URL` to the address the app is served from, so that a
+shared pool link shows its title, progress and preview image.
 
 ### Frontend checks
 ```bash

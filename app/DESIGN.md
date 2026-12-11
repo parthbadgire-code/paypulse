@@ -248,6 +248,8 @@ input wells.
 - **Outgoing:** ink fill, paper text, tight bottom-right corner.
 - **Money bubble:** the amount in the display face followed by a quiet
   "into the pool". It never wraps mid-amount.
+- **Note:** what a contributor wrote with a deposit is an ordinary bubble
+  directly above its money bubble, under the same sender.
 - **Motion:** bubbles arrive on a spring (stiffness 420, damping 30), one per
   beat.
 
@@ -272,6 +274,19 @@ an inline button (units, "Use mine", "Max" and the submit button sit inside
 the same pill), and a 20px-radius field for plain text. A well that sits on a
 paper panel, such as the contribution composer, uses mist instead. Errors set the border and helper text to
 error red; the message says what to do next.
+
+### Confirmations
+
+Signing is the confirmation for anything that moves money, so those actions
+say what they will do in the composer and need no dialog. Removing a pool is
+the one action that asks first: an alert dialog with a quiet "Keep it" and a
+red-tinted "Remove pool".
+
+### Link preview
+
+A shared pool link draws the pool card on the lilac field at 1200 by 630: the
+wordmark above, the pinned rule below, the bar green or amber once the pool
+has ended. Dates are in UTC, because the image cannot know who is looking.
 
 ### Navigation
 
