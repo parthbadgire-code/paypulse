@@ -1,7 +1,9 @@
 import {
+  AuthorityType,
   closeAccount,
   createAccount,
   createAssociatedTokenAccountIdempotentInstruction,
+  setAuthority,
 } from "@solana/spl-token";
 import { Keypair, Transaction } from "@solana/web3.js";
 import { expect } from "chai";
@@ -27,6 +29,7 @@ import {
   tokenBalance,
   usdc,
   USDC_MINT,
+  usdcSupply,
 } from "./support/tokens";
 
 describe("UC-06 claim_refund", () => {
@@ -212,7 +215,7 @@ describe("UC-06 claim_refund", () => {
     expect(await accountExists(pool.vault)).to.equal(false);
   });
 
-  it("REQ-41: pays into another USDC account the contributor owns", async () => {
+  it("REQ-41: pays into another USDC account the contributor owns, when the contributor sends the refund", async () => {
     const { pool, contributors } = await openPoolWithDeposits([usdc(100)]);
     const [alice] = contributors;
     const secondAccount = await createAccount(
@@ -224,7 +227,69 @@ describe("UC-06 claim_refund", () => {
     );
     await expireAtDeadline(pool);
 
-    await claimRefund(pool, alice.publicKey, { payInto: secondAccount });
+    await claimRefund(pool, alice.publicKey, {
+      caller: alice.keypair,
+      payInto: secondAccount,
+    });
+
+    expect(await tokenBalance(secondAccount)).to.equal(usdc(100));
+    expect(await tokenBalance(alice.usdcAccount)).to.equal(0);
+  });
+
+  it("REQ-45: refuses to let anyone else choose which of the contributor's accounts is paid", async () => {
+    const { pool, contributors } = await openPoolWithDeposits([usdc(100)]);
+    const [alice] = contributors;
+    const stranger = await createActor();
+    const secondAccount = await createAccount(
+      connection,
+      payer,
+      USDC_MINT,
+      alice.publicKey,
+      Keypair.generate(),
+    );
+    await expireAtDeadline(pool);
+
+    await expectError(
+      claimRefund(pool, alice.publicKey, {
+        caller: stranger.keypair,
+        payInto: secondAccount,
+      }),
+      "RefundAccountNotAssociated",
+    );
+
+    expect(await tokenBalance(secondAccount)).to.equal(0);
+    expect(await tokenBalance(pool.vault)).to.equal(usdc(100));
+  });
+
+  it("REQ-41: still refunds a contributor whose associated account now belongs to someone else", async () => {
+    const { pool, contributors } = await openPoolWithDeposits([usdc(100)]);
+    const [alice] = contributors;
+    const bob = await createActor();
+    await setAuthority(
+      connection,
+      payer,
+      alice.usdcAccount,
+      alice.keypair,
+      AuthorityType.AccountOwner,
+      bob.publicKey,
+    );
+    const secondAccount = await createAccount(
+      connection,
+      payer,
+      USDC_MINT,
+      alice.publicKey,
+      Keypair.generate(),
+    );
+    await expireAtDeadline(pool);
+
+    await expectError(
+      claimRefund(pool, alice.publicKey),
+      "ConstraintTokenOwner",
+    );
+    await claimRefund(pool, alice.publicKey, {
+      caller: alice.keypair,
+      payInto: secondAccount,
+    });
 
     expect(await tokenBalance(secondAccount)).to.equal(usdc(100));
     expect(await tokenBalance(alice.usdcAccount)).to.equal(0);
@@ -237,7 +302,10 @@ describe("UC-06 claim_refund", () => {
     await expireAtDeadline(pool);
 
     await expectError(
-      claimRefund(pool, alice.publicKey, { payInto: bob.usdcAccount }),
+      claimRefund(pool, alice.publicKey, {
+        caller: alice.keypair,
+        payInto: bob.usdcAccount,
+      }),
       "ConstraintTokenOwner",
     );
 
@@ -252,8 +320,25 @@ describe("UC-06 claim_refund", () => {
     await expireAtDeadline(pool);
 
     await expectError(
-      claimRefund(pool, alice.publicKey, { payInto: other.account }),
+      claimRefund(pool, alice.publicKey, {
+        caller: alice.keypair,
+        payInto: other.account,
+      }),
       "ConstraintTokenMint",
+    );
+
+    expect(await tokenBalance(pool.vault)).to.equal(usdc(100));
+  });
+
+  it("REQ-42: refuses a mint other than the pool's", async () => {
+    const { pool, contributors } = await openPoolWithDeposits([usdc(100)]);
+    const [alice] = contributors;
+    const other = await createOtherToken(alice.publicKey);
+    await expireAtDeadline(pool);
+
+    await expectError(
+      claimRefund(pool, alice.publicKey, { mint: other.mint }),
+      "ConstraintAddress",
     );
 
     expect(await tokenBalance(pool.vault)).to.equal(usdc(100));
@@ -306,11 +391,15 @@ describe("UC-06 claim_refund", () => {
     expect(await tokenBalance(alice.usdcAccount)).to.equal(usdc(100));
     expect(await tokenBalance(pool.vault)).to.equal(usdc(52));
 
+    // More arrives between the refunds. It changes nothing either.
+    await sendStrayUsdc(pool.vault, usdc(1));
+    const supply = await usdcSupply();
     await claimRefund(pool, bob.publicKey);
 
     expect(await tokenBalance(bob.usdcAccount)).to.equal(usdc(50));
     expect(await tokenBalance(pool.organizer.usdcAccount)).to.equal(0);
     expect(await accountExists(pool.vault)).to.equal(false);
+    expect(supply - (await usdcSupply())).to.equal(BigInt(usdc(3)));
   });
 
   it("REQ-36: refunds an organizer who also paid in, closing the vault in the same step", async () => {

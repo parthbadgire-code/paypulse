@@ -1,7 +1,8 @@
 import { BN } from "@coral-xyz/anchor";
+import { SystemProgram, Transaction } from "@solana/web3.js";
 import { expect } from "chai";
 import { chainTime, DAY } from "./support/clock";
-import { accountExists, connection } from "./support/env";
+import { accountExists, connection, payer, provider } from "./support/env";
 import { eventsOf } from "./support/events";
 import { expectError, expectFailureLog } from "./support/expect";
 import {
@@ -19,9 +20,11 @@ import {
 } from "./support/pools";
 import {
   createActor,
+  createOtherToken,
   sendStrayUsdc,
   tokenBalance,
   usdc,
+  usdcSupply,
 } from "./support/tokens";
 
 describe("UC-08 cancel_pool", () => {
@@ -76,6 +79,7 @@ describe("UC-08 cancel_pool", () => {
     await sendStrayUsdc(pool.vault, usdc(1));
     const vaultDeposit = await connection.getBalance(pool.vault);
     const before = await connection.getBalance(pool.organizer.publicKey);
+    const supply = await usdcSupply();
 
     await cancelPool(pool);
 
@@ -85,6 +89,52 @@ describe("UC-08 cancel_pool", () => {
     expect(await connection.getBalance(pool.organizer.publicKey)).to.equal(
       before + vaultDeposit,
     );
+    expect(supply - (await usdcSupply())).to.equal(BigInt(usdc(1)));
+  });
+
+  it("REQ-42: burns USDC sent to a pool that expired empty, when its organizer cancels it", async () => {
+    const pool = await openPool();
+    await expireAtDeadline(pool);
+    await sendStrayUsdc(pool.vault, usdc(1));
+
+    await cancelPool(pool);
+
+    expect(await accountExists(pool.vault)).to.equal(false);
+    expect(await tokenBalance(pool.organizer.usdcAccount)).to.equal(0);
+  });
+
+  it("REQ-38: passes SOL that was sent to the vault on to the organizer with its deposit", async () => {
+    const pool = await openPool();
+    await provider.sendAndConfirm(
+      new Transaction().add(
+        SystemProgram.transfer({
+          fromPubkey: payer.publicKey,
+          toPubkey: pool.vault,
+          lamports: 10_000_000,
+        }),
+      ),
+    );
+    const vaultHolds = await connection.getBalance(pool.vault);
+    const before = await connection.getBalance(pool.organizer.publicKey);
+
+    await cancelPool(pool);
+
+    expect(await accountExists(pool.vault)).to.equal(false);
+    expect(await connection.getBalance(pool.organizer.publicKey)).to.equal(
+      before + vaultHolds,
+    );
+  });
+
+  it("REQ-42: refuses a mint other than the pool's", async () => {
+    const pool = await openPool();
+    const other = await createOtherToken(pool.organizer.publicKey);
+
+    await expectError(
+      cancelPool(pool, pool.organizer, other.mint),
+      "ConstraintAddress",
+    );
+
+    expect(statusOf(await fetchPool(pool))).to.equal("funding");
   });
 
   it("REQ-39: refuses to cancel a pool that holds contributions", async () => {
@@ -157,6 +207,17 @@ describe("UC-08 cancel_pool", () => {
 
       await expectError(settlePool(pool), "PoolNotFunding");
       await expectError(expireAtDeadline(pool), "PoolNotFunding");
+    });
+
+    it("REQ-40: has nothing to refund", async () => {
+      const pool = await openPool();
+      const stranger = await createActor();
+      await cancelPool(pool);
+
+      await expectError(
+        claimRefund(pool, stranger.publicKey),
+        "AccountNotInitialized",
+      );
     });
 
     it("REQ-40: cannot be cancelled twice", async () => {

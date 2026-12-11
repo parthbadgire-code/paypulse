@@ -1,4 +1,5 @@
 use anchor_lang::prelude::*;
+use anchor_spl::associated_token::get_associated_token_address;
 use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::constants::{CONTRIBUTION_SEED, POOL_SEED, VAULT_SEED};
@@ -58,11 +59,16 @@ pub struct ClaimRefund<'info> {
     )]
     pub contribution_record: Account<'info, ContributionRecord>,
 
-    // Any USDC account the contributor owns, not only their associated one.
-    // If that one is ever unusable, the deposit can still be returned to
-    // another account of theirs.
+    // A contributor who sends their own refund may name any USDC account they
+    // own, so the deposit can still be returned if their associated account
+    // is ever unusable. Anyone else has no say in where it lands: it must be
+    // the contributor's associated account.
     #[account(
         mut,
+        constraint = caller.key() == contributor.key()
+            || contributor_usdc.key()
+                == get_associated_token_address(&contributor.key(), &pool.usdc_mint)
+            @ PayPulseError::RefundAccountNotAssociated,
         token::mint = pool.usdc_mint,
         token::authority = contributor
     )]

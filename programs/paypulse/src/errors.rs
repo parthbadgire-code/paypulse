@@ -67,4 +67,7 @@ pub enum PayPulseError {
 
     #[msg("A contribution record can only be closed after its pool has paid out.")]
     PoolNotSettled,
+
+    #[msg("A refund sent for someone else must go to their associated USDC account.")]
+    RefundAccountNotAssociated,
 }

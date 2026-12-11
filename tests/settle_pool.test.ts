@@ -3,17 +3,21 @@ import { travelTo } from "./support/clock";
 import { accountExists, connection } from "./support/env";
 import { expectError } from "./support/expect";
 import {
+  contribute,
   expireAtDeadline,
   fetchPool,
+  openPool,
   openPoolWithDeposits,
   settlePool,
   statusOf,
 } from "./support/pools";
 import {
   createActor,
+  createOtherToken,
   sendStrayUsdc,
   tokenBalance,
   usdc,
+  usdcSupply,
 } from "./support/tokens";
 
 describe("UC-04 settle_pool", () => {
@@ -112,6 +116,7 @@ describe("UC-04 settle_pool", () => {
     await sendStrayUsdc(pool.vault, usdc(3));
     const vaultDeposit = await connection.getBalance(pool.vault);
     const before = await connection.getBalance(pool.organizer.publicKey);
+    const supply = await usdcSupply();
 
     await settlePool(pool);
 
@@ -121,6 +126,31 @@ describe("UC-04 settle_pool", () => {
     expect(await connection.getBalance(pool.organizer.publicKey)).to.equal(
       before + vaultDeposit,
     );
+    expect(supply - (await usdcSupply())).to.equal(BigInt(usdc(3)));
+  });
+
+  it("REQ-42: pays only the target to a wallet that is organizer, recipient and sole contributor", async () => {
+    const everyone = await createActor(usdc(500));
+    const pool = await openPool({ organizer: everyone, recipient: everyone });
+    await contribute(pool, everyone, usdc(500));
+    await sendStrayUsdc(pool.vault, usdc(3));
+
+    await settlePool(pool);
+
+    expect(await tokenBalance(everyone.usdcAccount)).to.equal(usdc(500));
+    expect(await accountExists(pool.vault)).to.equal(false);
+  });
+
+  it("REQ-42: refuses a mint other than the pool's and moves nothing", async () => {
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
+    const other = await createOtherToken(pool.recipient.publicKey);
+
+    await expectError(
+      settlePool(pool, pool.recipient, pool.organizer.publicKey, other.mint),
+      "ConstraintAddress",
+    );
+
+    expect(await tokenBalance(pool.vault)).to.equal(usdc(500));
   });
 
   it("REQ-36: refuses to send the vault's deposit to a wallet other than the organizer", async () => {

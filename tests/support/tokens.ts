@@ -4,6 +4,7 @@ import {
   createMint,
   getAccount,
   getAssociatedTokenAddressSync,
+  getMint,
   mintTo,
   transfer,
 } from "@solana/spl-token";
@@ -136,6 +137,11 @@ export async function sendStrayUsdc(
     sender.keypair,
     amount,
   );
+}
+
+/** All USDC in existence, in base units. A burn lowers it. */
+export async function usdcSupply(): Promise<bigint> {
+  return (await getMint(connection, USDC_MINT)).supply;
 }
 
 /** Balance of a token account in base units. */

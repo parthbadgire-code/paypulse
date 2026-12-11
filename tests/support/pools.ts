@@ -147,12 +147,14 @@ export function contribute(
 
 /**
  * Sends `settle_pool` signed by `signer`, paying into the signer's own token
- * account. `rentReceiver` is the wallet named as the organizer.
+ * account. `rentReceiver` is the wallet named as the organizer and `mint` the
+ * mint named as USDC.
  */
 export function settlePool(
   pool: PoolFixture,
   signer: Actor = pool.recipient,
   rentReceiver: PublicKey = pool.organizer.publicKey,
+  mint: PublicKey = USDC_MINT,
 ): Promise<string> {
   return program.methods
     .settlePool()
@@ -161,7 +163,7 @@ export function settlePool(
       organizer: rentReceiver,
       pool: pool.address,
       poolVault: pool.vault,
-      usdcMint: USDC_MINT,
+      usdcMint: mint,
       recipientUsdc: signer.usdcAccount,
       tokenProgram: TOKEN_PROGRAM_ID,
     })
@@ -191,6 +193,8 @@ export interface RefundOptions {
   rentReceiver?: PublicKey;
   /** The record to pay out. Defaults to the one `recordOwner` has in this pool. */
   record?: PublicKey;
+  /** The mint named as USDC. Defaults to the real one. */
+  mint?: PublicKey;
 }
 
 /** Builds `claim_refund` for the contribution record of `recordOwner`. */
@@ -203,6 +207,7 @@ export function refundOf(
     payInto = getAssociatedTokenAddressSync(USDC_MINT, payTo),
     rentReceiver = pool.organizer.publicKey,
     record = findContributionRecord(pool.address, recordOwner),
+    mint = USDC_MINT,
   }: RefundOptions = {},
 ) {
   return program.methods
@@ -213,7 +218,7 @@ export function refundOf(
       organizer: rentReceiver,
       pool: pool.address,
       poolVault: pool.vault,
-      usdcMint: USDC_MINT,
+      usdcMint: mint,
       contributionRecord: record,
       contributorUsdc: payInto,
       tokenProgram: TOKEN_PROGRAM_ID,
@@ -230,10 +235,14 @@ export function claimRefund(
   return refundOf(pool, recordOwner, options).rpc();
 }
 
-/** Sends `cancel_pool` signed by `signer`, who claims to be the organizer. */
+/**
+ * Sends `cancel_pool` signed by `signer`, who claims to be the organizer.
+ * `mint` is the mint named as USDC.
+ */
 export function cancelPool(
   pool: PoolFixture,
   signer: Actor = pool.organizer,
+  mint: PublicKey = USDC_MINT,
 ): Promise<string> {
   return program.methods
     .cancelPool()
@@ -241,7 +250,7 @@ export function cancelPool(
       organizer: signer.publicKey,
       pool: pool.address,
       poolVault: pool.vault,
-      usdcMint: USDC_MINT,
+      usdcMint: mint,
       tokenProgram: TOKEN_PROGRAM_ID,
     })
     .signers([signer.keypair])
@@ -250,19 +259,21 @@ export function cancelPool(
 
 /**
  * Sends `close_record` signed by `signer` for the contribution record of
- * `recordOwner`, which defaults to the signer's own.
+ * `recordOwner`, which defaults to the signer's own. `record` replaces the
+ * one that wallet has in this pool.
  */
 export function closeRecord(
   pool: PoolFixture,
   signer: Actor,
   recordOwner: PublicKey = signer.publicKey,
+  record: PublicKey = findContributionRecord(pool.address, recordOwner),
 ): Promise<string> {
   return program.methods
     .closeRecord()
     .accountsStrict({
       contributor: signer.publicKey,
       pool: pool.address,
-      contributionRecord: findContributionRecord(pool.address, recordOwner),
+      contributionRecord: record,
     })
     .signers([signer.keypair])
     .rpc();

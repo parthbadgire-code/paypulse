@@ -4,13 +4,15 @@ import { expectError } from "./support/expect";
 import { findContributionRecord } from "./support/pda";
 import {
   closeRecord,
+  contribute,
   expireAtDeadline,
   fetchPool,
+  openPool,
   openPoolWithDeposits,
   settlePool,
   statusOf,
 } from "./support/pools";
-import { tokenBalance, usdc } from "./support/tokens";
+import { createActor, tokenBalance, usdc } from "./support/tokens";
 
 describe("UC-09 close_record", () => {
   it("REQ-43: returns the record's deposit to a contributor of a paid-out pool", async () => {
@@ -68,6 +70,24 @@ describe("UC-09 close_record", () => {
         findContributionRecord(pool.address, alice.publicKey),
       ),
     ).to.equal(true);
+  });
+
+  it("REQ-44: refuses a record from a pool that has not paid out, passed with one that has", async () => {
+    const organizer = await createActor();
+    const alice = await createActor(usdc(600));
+    const paidOut = await openPool({ organizer });
+    const open = await openPool({ organizer, poolId: paidOut.poolId.addn(1) });
+    await contribute(paidOut, alice, usdc(500));
+    await contribute(open, alice, usdc(100));
+    await settlePool(paidOut);
+    const openRecord = findContributionRecord(open.address, alice.publicKey);
+
+    await expectError(
+      closeRecord(paidOut, alice, alice.publicKey, openRecord),
+      "ConstraintSeeds",
+    );
+
+    expect(await accountExists(openRecord)).to.equal(true);
   });
 
   it("REQ-44: refuses while the pool is still funding", async () => {
