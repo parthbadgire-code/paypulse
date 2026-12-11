@@ -1,0 +1,50 @@
+import { AnchorError } from "@coral-xyz/anchor";
+
+/** The program's error codes in words a person can act on. */
+const PROGRAM_ERRORS: Record<string, string> = {
+  InvalidTargetAmount: "The target has to be more than zero.",
+  DeadlineInPast: "The deadline has to be in the future.",
+  ZeroContributionAmount: "Enter an amount above zero.",
+  PoolNotFunding: "This pool is already closed.",
+  PoolDeadlinePassed:
+    "The deadline has passed, so this pool no longer takes contributions.",
+  ContributionExceedsTarget: "That is more than the pool still needs.",
+  UnauthorizedRecipient: "Only the recipient's wallet can collect this pool.",
+  TargetNotReached: "The pool is not full yet.",
+  DeadlineNotReached: "The deadline has not passed yet.",
+  TargetAlreadyReached:
+    "This pool is full, so it cannot expire. The recipient can collect it.",
+  UnauthorizedContributor: "This refund belongs to a different wallet.",
+  PoolNotExpired: "Refunds open once the pool has been marked expired.",
+  NothingToRefund: "This wallet has nothing left to take back from this pool.",
+  MathOverflow: "That amount is too large for this pool.",
+  EmptyTitle: "Give the pool a title.",
+  TitleTooLong: "That title is too long. Shorten it a little.",
+};
+
+const FALLBACK = "The transaction did not go through. Nothing was moved.";
+
+/** Turns anything thrown while sending a transaction into one plain sentence. */
+export function describeError(error: unknown): string {
+  if (error instanceof AnchorError) {
+    return (
+      PROGRAM_ERRORS[error.error.errorCode.code] ?? error.error.errorMessage
+    );
+  }
+  if (!(error instanceof Error)) return FALLBACK;
+
+  const message = error.message.toLowerCase();
+  if (message.includes("rejected") || message.includes("cancel")) {
+    return "You cancelled the request in your wallet. Nothing was moved.";
+  }
+  if (message.includes("insufficient funds")) {
+    return "This wallet does not hold enough USDC for that.";
+  }
+  if (message.includes("insufficient lamports") || message.includes("debit")) {
+    return "This wallet needs a little SOL to pay the network fee.";
+  }
+  if (message.includes("failed to fetch") || message.includes("networkerror")) {
+    return "Could not reach the Solana network. Check the connection and try again.";
+  }
+  return FALLBACK;
+}

@@ -1,0 +1,980 @@
+{
+  "address": "ESojaci83vnvNHYboJEuE2RPnZneC9yX6q7zMUPDuF1n",
+  "metadata": {
+    "name": "paypulse",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "PayPulse - Conditional Group Payment Protocol on Solana"
+  },
+  "instructions": [
+    {
+      "name": "claim_refund",
+      "docs": [
+        "IX-05: return a contributor's deposit from an expired pool."
+      ],
+      "discriminator": [
+        15,
+        16,
+        30,
+        161,
+        255,
+        228,
+        97,
+        60
+      ],
+      "accounts": [
+        {
+          "name": "contributor",
+          "signer": true,
+          "relations": [
+            "contribution_record"
+          ]
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.organizer",
+                "account": "Pool"
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "contributor_usdc",
+          "writable": true
+        },
+        {
+          "name": "contribution_record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  116,
+                  114,
+                  105,
+                  98,
+                  117,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "contribution_record.contributor",
+                "account": "ContributionRecord"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "contribute",
+      "docs": [
+        "IX-02: deposit USDC into a pool that is still funding."
+      ],
+      "discriminator": [
+        82,
+        33,
+        68,
+        131,
+        32,
+        0,
+        205,
+        95
+      ],
+      "accounts": [
+        {
+          "name": "contributor",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.organizer",
+                "account": "Pool"
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "contributor_usdc",
+          "writable": true
+        },
+        {
+          "name": "contribution_record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  116,
+                  114,
+                  105,
+                  98,
+                  117,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "contributor"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "create_pool",
+      "docs": [
+        "IX-01: open a titled pool with a target, a deadline and a recipient."
+      ],
+      "discriminator": [
+        233,
+        146,
+        209,
+        142,
+        207,
+        104,
+        64,
+        188
+      ],
+      "accounts": [
+        {
+          "name": "organizer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "recipient"
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "organizer"
+              },
+              {
+                "kind": "arg",
+                "path": "pool_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "pool_id",
+          "type": "u64"
+        },
+        {
+          "name": "target_amount",
+          "type": "u64"
+        },
+        {
+          "name": "deadline",
+          "type": "i64"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "expire_pool",
+      "docs": [
+        "IX-04: mark an underfunded pool expired once its deadline has arrived."
+      ],
+      "discriminator": [
+        197,
+        132,
+        108,
+        174,
+        19,
+        201,
+        67,
+        78
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "signer": true
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.organizer",
+                "account": "Pool"
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "settle_pool",
+      "docs": [
+        "IX-03: pay a fully funded pool out to its recipient."
+      ],
+      "discriminator": [
+        186,
+        11,
+        231,
+        111,
+        242,
+        241,
+        203,
+        64
+      ],
+      "accounts": [
+        {
+          "name": "recipient",
+          "signer": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.organizer",
+                "account": "Pool"
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "recipient_usdc",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "ContributionRecord",
+      "discriminator": [
+        15,
+        18,
+        241,
+        137,
+        218,
+        174,
+        115,
+        119
+      ]
+    },
+    {
+      "name": "Pool",
+      "discriminator": [
+        241,
+        154,
+        109,
+        4,
+        17,
+        177,
+        109,
+        188
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "ContributionMade",
+      "discriminator": [
+        81,
+        218,
+        72,
+        109,
+        93,
+        96,
+        131,
+        199
+      ]
+    },
+    {
+      "name": "PoolCreated",
+      "discriminator": [
+        202,
+        44,
+        41,
+        88,
+        104,
+        220,
+        157,
+        82
+      ]
+    },
+    {
+      "name": "PoolExpired",
+      "discriminator": [
+        115,
+        21,
+        47,
+        101,
+        131,
+        21,
+        67,
+        210
+      ]
+    },
+    {
+      "name": "PoolSettled",
+      "discriminator": [
+        71,
+        220,
+        136,
+        147,
+        65,
+        185,
+        90,
+        47
+      ]
+    },
+    {
+      "name": "RefundClaimed",
+      "discriminator": [
+        136,
+        64,
+        242,
+        99,
+        4,
+        244,
+        208,
+        130
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidTargetAmount",
+      "msg": "Target amount must be greater than zero."
+    },
+    {
+      "code": 6001,
+      "name": "DeadlineInPast",
+      "msg": "Deadline must be in the future."
+    },
+    {
+      "code": 6002,
+      "name": "ZeroContributionAmount",
+      "msg": "Contribution amount must be greater than zero."
+    },
+    {
+      "code": 6003,
+      "name": "PoolNotFunding",
+      "msg": "Payment pool is not currently in an active funding state."
+    },
+    {
+      "code": 6004,
+      "name": "PoolDeadlinePassed",
+      "msg": "The deadline for this payment pool has already passed."
+    },
+    {
+      "code": 6005,
+      "name": "ContributionExceedsTarget",
+      "msg": "Contribution exceeds the remaining required amount to reach target."
+    },
+    {
+      "code": 6006,
+      "name": "UnauthorizedRecipient",
+      "msg": "Only the designated recipient can settle this pool."
+    },
+    {
+      "code": 6007,
+      "name": "TargetNotReached",
+      "msg": "Funding target has not been reached yet."
+    },
+    {
+      "code": 6008,
+      "name": "DeadlineNotReached",
+      "msg": "Pool deadline has not yet arrived."
+    },
+    {
+      "code": 6009,
+      "name": "TargetAlreadyReached",
+      "msg": "Funding target was successfully reached; cannot expire pool."
+    },
+    {
+      "code": 6010,
+      "name": "UnauthorizedContributor",
+      "msg": "Only the contributor can claim a refund for their own deposit."
+    },
+    {
+      "code": 6011,
+      "name": "PoolNotExpired",
+      "msg": "Refunds can only be claimed on expired pools."
+    },
+    {
+      "code": 6012,
+      "name": "NothingToRefund",
+      "msg": "No refundable balance found or refund has already been claimed."
+    },
+    {
+      "code": 6013,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow."
+    },
+    {
+      "code": 6014,
+      "name": "EmptyTitle",
+      "msg": "Pool title must not be empty."
+    },
+    {
+      "code": 6015,
+      "name": "TitleTooLong",
+      "msg": "Pool title is longer than 64 bytes."
+    }
+  ],
+  "types": [
+    {
+      "name": "ContributionMade",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "contributor",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "contributor_total",
+            "docs": [
+              "The contributor's recorded deposit after this contribution."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "pool_total",
+            "docs": [
+              "The pool's recorded deposits after this contribution."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ContributionRecord",
+      "docs": [
+        "What one wallet has deposited into one pool.",
+        "",
+        "PDA: `[\"contribution\", pool, contributor]`"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "contributor",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "Sum of this wallet's deposits, in base units."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "refunded",
+            "docs": [
+              "Set once the deposit has been paid back after expiry."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pool",
+      "docs": [
+        "A group payment pool.",
+        "",
+        "PDA: `[\"pool\", organizer, pool_id.to_le_bytes()]`"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "organizer",
+            "docs": [
+              "Wallet that created the pool. It has no authority over the funds."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "recipient",
+            "docs": [
+              "Only wallet that can settle the pool."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_mint",
+            "docs": [
+              "Mint every deposit and payout must use."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "pool_id",
+            "docs": [
+              "Identifier chosen by the organizer, unique per organizer."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "target_amount",
+            "docs": [
+              "Exact amount, in base units, the pool must reach to settle."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_contributed",
+            "docs": [
+              "Sum of all deposits, in base units."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_refunded",
+            "docs": [
+              "Sum of all refunds paid after expiry, in base units."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "deadline",
+            "docs": [
+              "Unix timestamp from which contributions are refused."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "PoolStatus"
+              }
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "vault_bump",
+            "type": "u8"
+          },
+          {
+            "name": "title",
+            "docs": [
+              "What the pool is for, as the organizer named it. Never empty."
+            ],
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "organizer",
+            "type": "pubkey"
+          },
+          {
+            "name": "recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "target_amount",
+            "type": "u64"
+          },
+          {
+            "name": "deadline",
+            "type": "i64"
+          },
+          {
+            "name": "title",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolExpired",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "total_contributed",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolStatus",
+      "docs": [
+        "Lifecycle of a pool. `Settled` and `Expired` are terminal."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Funding"
+          },
+          {
+            "name": "Settled"
+          },
+          {
+            "name": "Expired"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RefundClaimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "contributor",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    }
+  ],
+  "constants": [
+    {
+      "name": "CONTRIBUTION_SEED",
+      "docs": [
+        "Seed prefix of a [`ContributionRecord`](crate::state::ContributionRecord) account."
+      ],
+      "type": "bytes",
+      "value": "[99, 111, 110, 116, 114, 105, 98, 117, 116, 105, 111, 110]"
+    },
+    {
+      "name": "MAX_TITLE_LEN",
+      "docs": [
+        "Longest pool title the program stores, in UTF-8 bytes."
+      ],
+      "type": "u32",
+      "value": "64"
+    },
+    {
+      "name": "POOL_SEED",
+      "docs": [
+        "Seed prefix of a [`Pool`](crate::state::Pool) account."
+      ],
+      "type": "bytes",
+      "value": "[112, 111, 111, 108]"
+    },
+    {
+      "name": "VAULT_SEED",
+      "docs": [
+        "Seed prefix of the token account that holds a pool's USDC."
+      ],
+      "type": "bytes",
+      "value": "[118, 97, 117, 108, 116]"
+    }
+  ]
+}

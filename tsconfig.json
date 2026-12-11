@@ -11,7 +11,5 @@
     "moduleResolution": "node",
     "types": ["mocha", "chai", "node"]
   },
-  "include": [
-    "tests/**/*.ts"
-  ]
+  "include": ["tests/**/*.ts", "target/types/*.ts"]
 }

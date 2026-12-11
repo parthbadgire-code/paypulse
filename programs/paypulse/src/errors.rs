@@ -40,4 +40,13 @@ pub enum PayPulseError {
 
     #[msg("No refundable balance found or refund has already been claimed.")]
     NothingToRefund,
+
+    #[msg("Arithmetic overflow.")]
+    MathOverflow,
+
+    #[msg("Pool title must not be empty.")]
+    EmptyTitle,
+
+    #[msg("Pool title is longer than 64 bytes.")]
+    TitleTooLong,
 }

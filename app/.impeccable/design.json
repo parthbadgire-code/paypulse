@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T13:42:29Z",
+  "title": "Design System: PayPulse",
+  "extensions": {
+    "colorMeta": {
+      "lilac": {
+        "role": "neutral",
+        "displayName": "Chat Lilac",
+        "canonical": "#c7beff",
+        "tonalRamp": [
+          "#0e002d",
+          "#281b4e",
+          "#43386e",
+          "#635993",
+          "#867cb9",
+          "#a79edd",
+          "#cac2fe",
+          "#eeebff"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#17132b",
+        "tonalRamp": [
+          "#0b071d",
+          "#26223c",
+          "#413e5a",
+          "#625f7d",
+          "#8582a1",
+          "#a6a3c4",
+          "#c9c6e8",
+          "#edecff"
+        ]
+      },
+      "coral": {
+        "role": "primary",
+        "displayName": "Signal Coral",
+        "canonical": "#ff5436",
+        "tonalRamp": [
+          "#200000",
+          "#4f0200",
+          "#800800",
+          "#b81800",
+          "#ea3f20",
+          "#fe7b62",
+          "#ffb5a5",
+          "#ffe7e2"
+        ]
+      },
+      "green": {
+        "role": "secondary",
+        "displayName": "Paid-out Green",
+        "canonical": "#00c389",
+        "tonalRamp": [
+          "#001007",
+          "#00301d",
+          "#005035",
+          "#007651",
+          "#0a9e6f",
+          "#0cc58b",
+          "#4feaad",
+          "#b8ffde"
+        ]
+      },
+      "amber": {
+        "role": "secondary",
+        "displayName": "Expired Amber",
+        "canonical": "#ffc53d",
+        "tonalRamp": [
+          "#120900",
+          "#342300",
+          "#563e00",
+          "#7f5d00",
+          "#a97f13",
+          "#d29f19",
+          "#fac137",
+          "#ffebb1"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "mist": {
+        "role": "neutral",
+        "displayName": "Mist",
+        "canonical": "#ece8ff",
+        "tonalRamp": [
+          "#0c0817",
+          "#272434",
+          "#433f52",
+          "#646074",
+          "#878398",
+          "#a8a4ba",
+          "#cbc7dd",
+          "#efebff"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#37305c",
+        "tonalRamp": [
+          "#0d0228",
+          "#261e48",
+          "#413b68",
+          "#625c8c",
+          "#847fb1",
+          "#a6a0d5",
+          "#c8c3fa",
+          "#edecff"
+        ]
+      },
+      "error": {
+        "role": "neutral",
+        "displayName": "Error Red",
+        "canonical": "#8a1410",
+        "tonalRamp": [
+          "#200000",
+          "#4f0102",
+          "#800405",
+          "#a9362c",
+          "#d25c4f",
+          "#f97e6f",
+          "#ffb4a8",
+          "#ffe8e4"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The landing headline only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section and page titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Step names, pool titles and card headings."
+      },
+      "amount": {
+        "displayName": "Amount",
+        "purpose": "Collected amounts and money bubbles, in tabular figures."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Landing copy."
+      },
+      "message": {
+        "displayName": "Message",
+        "purpose": "Text inside bubbles."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, badges, field labels and meta lines."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "beat",
+        "value": "0.6s",
+        "purpose": "The shared tempo. Every duration and stagger is a multiple or fraction of it."
+      },
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Default easing for reveals, the field repaint and looping accents."
+      },
+      {
+        "name": "bubble-spring",
+        "value": "spring(stiffness 420, damping 30, mass 0.8)",
+        "purpose": "A message bubble arriving in a thread."
+      },
+      {
+        "name": "value-spring",
+        "value": "spring(stiffness 120, damping 22)",
+        "purpose": "Amounts and progress bars settling into a new value."
+      },
+      {
+        "name": "field-repaint",
+        "value": "background-color 1.2s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The page field turning green or amber when a pool closes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one coral action on a screen.",
+      "html": "<button class=\"ds-btn-primary\">Start a pool <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 16px; border: 1px solid transparent; border-radius: 9999px; background: var(--coral); color: var(--ink); font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.15s, transform 0.15s; } .ds-btn-primary:hover { background: color-mix(in oklch, var(--coral), var(--ink) 12%); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgb(23 19 43 / 0.5); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Ink pill for the wallet button and Copy link.",
+      "html": "<button class=\"ds-btn-secondary\">Copy link</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 9999px; background: var(--ink); color: var(--paper); font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.15s, transform 0.15s; } .ds-btn-secondary:hover { background: color-mix(in oklch, var(--ink), white 16%); } .ds-btn-secondary:active { transform: translateY(1px); } .ds-btn-secondary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(23 19 43 / 0.5); }"
+    },
+    {
+      "name": "Incoming Bubble",
+      "kind": "custom",
+      "refersTo": "bubble-in",
+      "description": "A message from someone else. The tight corner points at the sender.",
+      "html": "<div class=\"ds-bubble-in\">Villa is 1,200 for the weekend. Who's collecting this time?</div>",
+      "css": ".ds-bubble-in { display: inline-block; max-width: 22rem; padding: 10px 16px; border-radius: 24px; border-bottom-left-radius: 6px; background: var(--paper); color: var(--ink); font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif; font-size: 15px; line-height: 1.375; }"
+    },
+    {
+      "name": "Money Bubble",
+      "kind": "custom",
+      "refersTo": "bubble-out",
+      "description": "Your own contribution, shown as an outgoing message.",
+      "html": "<div class=\"ds-bubble-money\"><strong>300 USDC</strong><span>into the pool</span></div>",
+      "css": ".ds-bubble-money { display: inline-flex; align-items: baseline; gap: 8px; padding: 10px 16px; border-radius: 24px; border-bottom-right-radius: 6px; background: var(--ink); color: var(--paper); white-space: nowrap; font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif; font-size: 15px; } .ds-bubble-money strong { font-family: var(--font-gabarito), var(--font-onest), sans-serif; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; } .ds-bubble-money span { opacity: 0.75; font-size: 14px; }"
+    },
+    {
+      "name": "Pool Card",
+      "kind": "card",
+      "refersTo": "pool-card",
+      "description": "The one representation of a pool, used on every screen.",
+      "html": "<article class=\"ds-pool-card\"><header><span class=\"ds-pool-badge\">Collecting</span><span class=\"ds-pool-note\">2d 4h left</span></header><h3>Lisbon villa</h3><p class=\"ds-pool-amount\">600 <span>of 1,200 USDC</span></p><div class=\"ds-pool-bar\"><i></i><i></i></div><dl><div><dt>Pays</dt><dd>Villa host</dd></div><div><dt>Closes</dt><dd>Fri, 6:00 PM</dd></div></dl></article>",
+      "css": ".ds-pool-card { display: flex; flex-direction: column; gap: 16px; width: 22rem; max-width: 100%; padding: 20px; border-radius: 32px; background: var(--paper); color: var(--ink); font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif; } .ds-pool-card header { display: flex; align-items: center; justify-content: space-between; } .ds-pool-badge { padding: 2px 10px; border-radius: 9999px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 600; } .ds-pool-note { font-size: 14px; color: #37305c; font-variant-numeric: tabular-nums; } .ds-pool-card h3 { margin: 0; font-family: var(--font-gabarito), var(--font-onest), sans-serif; font-size: 18px; font-weight: 700; line-height: 1.25; } .ds-pool-amount { margin: 0; font-family: var(--font-gabarito), var(--font-onest), sans-serif; font-size: 36px; font-weight: 800; line-height: 1; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; } .ds-pool-amount span { font-size: 20px; font-weight: 600; color: #37305c; } .ds-pool-bar { display: flex; gap: 2px; height: 10px; border-radius: 9999px; overflow: hidden; background: #ece8ff; } .ds-pool-bar i { width: 25%; background: var(--ink); } .ds-pool-card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0; font-size: 14px; } .ds-pool-card dt { color: #37305c; } .ds-pool-card dd { margin: 0; font-weight: 600; }"
+    },
+    {
+      "name": "Pinned Rule",
+      "kind": "chip",
+      "refersTo": "system-note",
+      "description": "The one rule of the product, pinned under the header on every screen.",
+      "html": "<p class=\"ds-pinned\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 17v5\"/><path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"/></svg>Full pool, the recipient gets paid. Missed deadline, everyone takes their money back.</p>",
+      "css": ".ds-pinned { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 16px; border-radius: 9999px; background: var(--ink); color: var(--paper); font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; }"
+    },
+    {
+      "name": "Amount Input",
+      "kind": "input",
+      "refersTo": "input-group",
+      "description": "A pill well that holds the unit and the submit button.",
+      "html": "<div class=\"ds-input\"><input placeholder=\"Up to 900\" inputmode=\"decimal\"><span>USDC</span><button>Put in</button></div>",
+      "css": ".ds-input { display: flex; align-items: center; gap: 8px; height: 48px; width: 22rem; max-width: 100%; padding: 0 6px 0 16px; border: 1px solid rgb(23 19 43 / 0.28); border-radius: 9999px; background: var(--paper); font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif; transition: border-color 0.15s, box-shadow 0.15s; } .ds-input:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px rgb(23 19 43 / 0.5); } .ds-input input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; caret-color: var(--coral); } .ds-input input::placeholder { color: #37305c; } .ds-input span { font-size: 14px; font-weight: 500; color: #37305c; } .ds-input button { height: 32px; padding: 0 12px; border: 0; border-radius: 9999px; background: var(--coral); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; } .ds-input button:hover { background: color-mix(in oklch, var(--coral), var(--ink) 12%); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Group Chat",
+    "overview": "PayPulse looks like the place where group payments already get arranged: a\nconversation. Money moves as message bubbles, the pool is a card pinned in the\nthread, and the one rule that matters stays pinned under the header on every\nscreen. The interface is flat, round and bright, with heavy friendly type on a\nlilac field.\n\nThe page itself reports the outcome. When the pool on screen is paid out the\nwhole field turns green; when it expires the field turns amber. Nothing else in\nthe system is allowed to use those two colors for decoration.",
+    "keyCharacteristics": [
+      "One lilac field, ink type, white and ink bubbles. Coral is the only action color.",
+      "Everything is a pill or a bubble. There are no square corners and no shadows.",
+      "The same pool card appears on the landing page, the create form, the pool page and in every example thread.",
+      "Every action says what the signature will do before the wallet opens.",
+      "All motion lands on one shared tempo of 0.6 seconds."
+    ],
+    "rules": [
+      {
+        "name": "The One Action Rule",
+        "body": "Coral marks the thing to press next and nothing else. A screen has one coral button.",
+        "section": "colors"
+      },
+      {
+        "name": "The Outcome Rule",
+        "body": "Green and amber are reserved for pool outcomes. When the outcome applies to the whole screen, the field changes color (`body[data-field]`), not just a badge.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Money Rule",
+        "body": "Every amount and countdown uses tabular figures (the `amount` utility) so numbers do not shift while they count.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Shadow Rule",
+        "body": "A surface is separated by its fill, never by a shadow or a gradient.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do show money as a bubble in a thread and the program's actions as system notes.",
+      "Do reuse the pool card as it is wherever a pool is shown.",
+      "Do time new motion in multiples or fractions of the 0.6s beat with the shared ease `cubic-bezier(0.16, 1, 0.3, 1)`, and respect reduced motion.",
+      "Do put the consequence of a signature in plain words next to the button that asks for it.",
+      "Do label example conversations as examples."
+    ],
+    "donts": [
+      "Don't add shadows, gradients or glass effects.",
+      "Don't use coral for anything that cannot be pressed, or green and amber for anything except pool outcomes.",
+      "Don't put white text on coral, green or amber; use ink.",
+      "Don't introduce a second theme. The app has one, and `dark:` utilities are deliberately inert.",
+      "Don't use square corners."
+    ]
+  }
+}

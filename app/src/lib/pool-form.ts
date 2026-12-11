@@ -1,0 +1,120 @@
+import type { PublicKey } from "@solana/web3.js";
+import { parseAddress } from "./address";
+import type { PoolTerms } from "./program/instructions";
+import { MAX_TITLE_BYTES } from "./program/pool";
+import { formatUsdc, parseUsdc } from "./usdc";
+
+const HOUR = 60 * 60;
+
+/** Ways to say when a pool closes. `custom` reads the date and time field. */
+export const CLOSING_CHOICES = [
+  { value: "hour", label: "In 1 hour", seconds: HOUR },
+  { value: "day", label: "In 1 day", seconds: 24 * HOUR },
+  { value: "week", label: "In 1 week", seconds: 7 * 24 * HOUR },
+  { value: "custom", label: "Pick a time", seconds: null },
+] as const;
+
+export type ClosingChoice = (typeof CLOSING_CHOICES)[number]["value"];
+
+export interface PoolFormValues {
+  title: string;
+  target: string;
+  recipient: string;
+  closes: ClosingChoice;
+  /** Value of a `datetime-local` input, in this device's time zone. */
+  customTime: string;
+}
+
+/**
+ * When the pool closes, as this device's clock would show it (unix seconds).
+ * Null while the custom time is empty or unreadable.
+ */
+export function closingTime(
+  values: Pick<PoolFormValues, "closes" | "customTime">,
+  deviceNow: number,
+): number | null {
+  const choice = CLOSING_CHOICES.find((entry) => entry.value === values.closes);
+  if (choice?.seconds) return deviceNow + choice.seconds;
+
+  const picked = Date.parse(values.customTime);
+  return Number.isNaN(picked) ? null : Math.floor(picked / 1000);
+}
+
+export const EMPTY_POOL_FORM: PoolFormValues = {
+  title: "",
+  target: "",
+  recipient: "",
+  closes: "day",
+  customTime: "",
+};
+
+/**
+ * The terms the program is asked to lock in, or null while the form is not
+ * complete. The deadline moves from this device's clock to the validator's.
+ */
+export function toPoolTerms(
+  values: PoolFormValues,
+  context: { mint: PublicKey; deviceNow: number; clockOffset: number },
+): PoolTerms | null {
+  const target = parseUsdc(values.target);
+  const recipient = parseAddress(values.recipient);
+  const closes = closingTime(values, context.deviceNow);
+  const title = values.title.trim();
+  if (!title || !target || !recipient || closes === null) return null;
+
+  return {
+    title,
+    target,
+    recipient,
+    mint: context.mint,
+    deadline: closes + context.clockOffset,
+  };
+}
+
+/* Each validator returns true, or the sentence to show under the field. */
+
+export function validateTitle(text: string): true | string {
+  const title = text.trim();
+  if (!title) return "Give the pool a title so people know what it is for.";
+  if (new TextEncoder().encode(title).length > MAX_TITLE_BYTES) {
+    return "That title is too long. Shorten it a little.";
+  }
+  return true;
+}
+
+export function validateTarget(text: string): true | string {
+  const amount = parseUsdc(text);
+  if (amount === null || amount === 0n) {
+    return "Enter an amount above zero, such as 1200 or 49.50.";
+  }
+  return true;
+}
+
+export function validateRecipient(text: string): true | string {
+  return parseAddress(text) ? true : "Enter a valid Solana wallet address.";
+}
+
+export function validateCustomTime(
+  text: string,
+  values: PoolFormValues,
+): true | string {
+  if (values.closes !== "custom") return true;
+  const picked = Date.parse(text);
+  if (Number.isNaN(picked)) return "Pick a date and time.";
+  return picked > Date.now() ? true : "Pick a time in the future.";
+}
+
+export function validateContribution(
+  text: string,
+  limits: { remaining: bigint; balance: bigint },
+): true | string {
+  const amount = parseUsdc(text);
+  if (amount === null || amount === 0n) return "Enter an amount above zero.";
+  if (amount > limits.remaining) {
+    return `The pool only needs ${formatUsdc(limits.remaining)} USDC more.`;
+  }
+  if (amount > limits.balance) {
+    return `This wallet holds ${formatUsdc(limits.balance)} USDC.`;
+  }
+  return true;
+}

@@ -1,38 +1,63 @@
 use anchor_lang::prelude::*;
 
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq)]
+use crate::constants::MAX_TITLE_LEN;
+
+/// Lifecycle of a pool. `Settled` and `Expired` are terminal.
+#[derive(AnchorSerialize, AnchorDeserialize, InitSpace, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PoolStatus {
+    /// Accepting contributions until the target is met or the deadline arrives.
     Funding,
+    /// The recipient claimed the full target.
     Settled,
+    /// The deadline arrived short of the target; contributors can reclaim deposits.
     Expired,
 }
 
+/// A group payment pool.
+///
+/// PDA: `["pool", organizer, pool_id.to_le_bytes()]`
 #[account]
+#[derive(InitSpace)]
 pub struct Pool {
-    pub organizer: Pubkey,      // 32 bytes: creator wallet
-    pub recipient: Pubkey,      // 32 bytes: designated payout wallet
-    pub usdc_mint: Pubkey,      // 32 bytes: accepted SPL token mint
-    pub pool_id: u64,           // 8 bytes: unique identifier per organizer
-    pub target_amount: u64,     // 8 bytes: exact USDC base units required
-    pub total_contributed: u64, // 8 bytes: cumulative USDC deposited
-    pub total_refunded: u64,    // 8 bytes: cumulative USDC refunded after expiry
-    pub deadline: i64,          // 8 bytes: Unix timestamp cutoff
-    pub status: PoolStatus,     // 1 byte: Funding, Settled, or Expired
-    pub bump: u8,               // 1 byte: PDA canonical bump
-    pub vault_bump: u8,         // 1 byte: pool_vault PDA canonical bump
+    /// Wallet that created the pool. It has no authority over the funds.
+    pub organizer: Pubkey,
+    /// Only wallet that can settle the pool.
+    pub recipient: Pubkey,
+    /// Mint every deposit and payout must use.
+    pub usdc_mint: Pubkey,
+    /// Identifier chosen by the organizer, unique per organizer.
+    pub pool_id: u64,
+    /// Exact amount, in base units, the pool must reach to settle.
+    pub target_amount: u64,
+    /// Sum of all deposits, in base units.
+    pub total_contributed: u64,
+    /// Sum of all refunds paid after expiry, in base units.
+    pub total_refunded: u64,
+    /// Unix timestamp from which contributions are refused.
+    pub deadline: i64,
+    pub status: PoolStatus,
+    pub bump: u8,
+    pub vault_bump: u8,
+    /// What the pool is for, as the organizer named it. Never empty.
+    #[max_len(MAX_TITLE_LEN)]
+    pub title: String,
 }
 
 impl Pool {
-    pub const LEN: usize = 8 +   // discriminator
-        32 +                      // organizer
-        32 +                      // recipient
-        32 +                      // usdc_mint
-        8 +                       // pool_id
-        8 +                       // target_amount
-        8 +                       // total_contributed
-        8 +                       // total_refunded
-        8 +                       // deadline
-        1 +                       // status
-        1 +                       // bump
-        1;                        // vault_bump
+    /// Amount still missing to reach the target.
+    pub fn remaining_amount(&self) -> u64 {
+        self.target_amount.saturating_sub(self.total_contributed)
+    }
+
+    pub fn is_funding(&self) -> bool {
+        self.status == PoolStatus::Funding
+    }
+
+    pub fn is_fully_funded(&self) -> bool {
+        self.total_contributed == self.target_amount
+    }
+
+    pub fn deadline_reached(&self, now: i64) -> bool {
+        now >= self.deadline
+    }
 }

@@ -1,0 +1,113 @@
+"use client";
+
+import { useForm } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+  InputGroupText,
+} from "@/components/ui/input-group";
+import { Spinner } from "@/components/ui/spinner";
+import { cluster } from "@/config/cluster";
+import { poolActions } from "@/content/pool";
+import { useContribute } from "@/hooks/use-pool-actions";
+import { useTestFunds } from "@/hooks/use-test-funds";
+import { useUsdcBalance } from "@/hooks/use-usdc-balance";
+import { validateContribution } from "@/lib/pool-form";
+import { type Pool, remaining } from "@/lib/program/pool";
+import { formatUsdc, parseUsdc } from "@/lib/usdc";
+import { ComposerBar } from "./composer-bar";
+
+interface ContributionValues {
+  amount: string;
+}
+
+/** The message box of a pool: type an amount, send it into the vault. */
+export function ContributeForm({ pool }: { pool: Pool }) {
+  const { data: balance = 0n } = useUsdcBalance();
+  const contribute = useContribute(pool);
+  const testFunds = useTestFunds();
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    reset,
+    formState: { errors },
+  } = useForm<ContributionValues>({ defaultValues: { amount: "" } });
+
+  const needed = remaining(pool);
+  const most = needed < balance ? needed : balance;
+
+  const send = handleSubmit((values) => {
+    const amount = parseUsdc(values.amount);
+    if (amount === null) return;
+    contribute.mutate(amount, { onSuccess: () => reset() });
+  });
+
+  return (
+    <ComposerBar preview={poolActions.contribute.preview}>
+      <form onSubmit={send} noValidate>
+        <Field data-invalid={errors.amount ? true : undefined}>
+          <FieldLabel htmlFor="amount" className="sr-only">
+            Amount in USDC
+          </FieldLabel>
+          <InputGroup className="bg-muted">
+            <InputGroupInput
+              id="amount"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder={`Up to ${formatUsdc(needed)}`}
+              aria-invalid={errors.amount ? true : undefined}
+              {...register("amount", {
+                validate: (text) =>
+                  validateContribution(text, { remaining: needed, balance }),
+              })}
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupText>USDC</InputGroupText>
+              <InputGroupButton
+                disabled={most === 0n}
+                onClick={() =>
+                  setValue("amount", formatUsdc(most).replaceAll(",", ""), {
+                    shouldValidate: true,
+                  })
+                }
+              >
+                Max
+              </InputGroupButton>
+              <InputGroupButton
+                type="submit"
+                variant="default"
+                disabled={contribute.isPending}
+              >
+                {contribute.isPending && <Spinner data-icon="inline-start" />}
+                {poolActions.contribute.label}
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
+          <FieldError errors={[errors.amount]} className="px-4" />
+        </Field>
+      </form>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm">
+        <span className="amount">
+          Your wallet holds {formatUsdc(balance)} USDC
+        </span>
+        {cluster.isLocal && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={testFunds.isPending}
+            onClick={() => testFunds.mutate()}
+          >
+            {testFunds.isPending && <Spinner data-icon="inline-start" />}
+            Get 1,000 test USDC
+          </Button>
+        )}
+      </div>
+    </ComposerBar>
+  );
+}
