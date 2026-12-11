@@ -14,7 +14,7 @@ back.
 |---|---|
 | **Category** | Payments |
 | **Stack** | Rust, Anchor 0.32, SPL Token, Next.js |
-| **Team** | Parth Badgire, Sidharth Punna, Tatsuki Ogasawara |
+| **Team** | Parth Badgire & Sidharth Punna |
 | **Program ID** | `ESojaci83vnvNHYboJEuE2RPnZneC9yX6q7zMUPDuF1n` |
 | **Status** | Tested locally on Surfpool. Not yet deployed to devnet. |
 
