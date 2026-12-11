@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{Mint, Token, TokenAccount};
 
-use crate::constants::{MAX_TITLE_LEN, POOL_SEED, VAULT_SEED};
+use crate::constants::{MAX_TITLE_LEN, POOL_SEED, USDC_MINT, VAULT_SEED};
 use crate::errors::PayPulseError;
 use crate::events::PoolCreated;
 use crate::state::{Pool, PoolStatus};
@@ -15,6 +15,7 @@ pub struct CreatePool<'info> {
     /// CHECK: Only stored as the settlement destination; it does not sign here.
     pub recipient: UncheckedAccount<'info>,
 
+    #[account(address = USDC_MINT @ PayPulseError::UnsupportedMint)]
     pub usdc_mint: Account<'info, Mint>,
 
     #[account(

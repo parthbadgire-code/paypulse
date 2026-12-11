@@ -1,16 +1,21 @@
 use anchor_lang::prelude::*;
 
-use crate::constants::MAX_TITLE_LEN;
+use crate::constants::{MAX_TITLE_LEN, SETTLEMENT_GRACE_PERIOD};
 
-/// Lifecycle of a pool. `Settled` and `Expired` are terminal.
+/// Lifecycle of a pool. Every state but `Funding` is final, except that an
+/// `Expired` pool nobody ever paid into can still be `Cancelled`.
 #[derive(AnchorSerialize, AnchorDeserialize, InitSpace, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PoolStatus {
     /// Accepting contributions until the target is met or the deadline arrives.
     Funding,
     /// The recipient claimed the full target.
     Settled,
-    /// The deadline arrived short of the target; contributors can reclaim deposits.
+    /// The deadline arrived short of the target, or the recipient left a full
+    /// pool uncollected past the grace period; deposits can be reclaimed.
     Expired,
+    /// The organizer withdrew the pool before anyone paid in. The account is
+    /// kept so that its address can never be reused for different terms.
+    Cancelled,
 }
 
 /// A group payment pool.
@@ -59,5 +64,10 @@ impl Pool {
 
     pub fn deadline_reached(&self, now: i64) -> bool {
         now >= self.deadline
+    }
+
+    /// Whether the recipient's exclusive time to collect a full pool has ended.
+    pub fn grace_period_over(&self, now: i64) -> bool {
+        now >= self.deadline.saturating_add(SETTLEMENT_GRACE_PERIOD)
     }
 }

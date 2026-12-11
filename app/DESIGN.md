@@ -235,8 +235,7 @@ input wells.
 - **Shape:** full pill, 40px tall (48px for the landing call to action).
 - **Primary:** coral fill, ink label, weight 600. Hover darkens the coral by
   mixing in 12 percent ink.
-- **Secondary:** ink fill, paper label. Used for the wallet button and "Copy
-  link".
+- **Secondary:** ink fill, paper label. Used for the wallet button and "Share".
 - **Outline / Ghost:** transparent with an ink hairline or no border; hover
   adds an 8 percent ink wash.
 - **Focus:** 3px ink ring at 50 percent. **Loading:** a spinner replaces the
@@ -248,6 +247,8 @@ input wells.
 - **Outgoing:** ink fill, paper text, tight bottom-right corner.
 - **Money bubble:** the amount in the display face followed by a quiet
   "into the pool". It never wraps mid-amount.
+- **Note:** what a contributor wrote with a deposit is an ordinary bubble
+  directly above its money bubble, under the same sender.
 - **Motion:** bubbles arrive on a spring (stiffness 420, damping 30), one per
   beat.
 
@@ -272,6 +273,19 @@ an inline button (units, "Use mine", "Max" and the submit button sit inside
 the same pill), and a 20px-radius field for plain text. A well that sits on a
 paper panel, such as the contribution composer, uses mist instead. Errors set the border and helper text to
 error red; the message says what to do next.
+
+### Confirmations
+
+Signing is the confirmation for anything that moves money, so those actions
+say what they will do in the composer and need no dialog. Cancelling a pool is
+the one action that asks first: an alert dialog with a quiet "Keep it" and a
+red-tinted "Cancel pool".
+
+### Link preview
+
+A shared pool link draws the pool card on the lilac field at 1200 by 630: the
+wordmark above, the pinned rule below, the bar green or amber once the pool
+has ended. Dates are in UTC, because the image cannot know who is looking.
 
 ### Navigation
 

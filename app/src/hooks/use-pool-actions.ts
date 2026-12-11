@@ -1,9 +1,13 @@
+import type { PublicKey } from "@solana/web3.js";
 import {
-  claimRefund,
+  cancelPool,
   contribute,
   createPool,
-  expirePool,
+  closeRecord,
+  type Deposit,
+  expireAndRefund,
   type PoolTerms,
+  sendRefunds,
   settlePool,
 } from "@/lib/program/instructions";
 import type { Pool } from "@/lib/program/pool";
@@ -18,7 +22,7 @@ export function useCreatePool() {
 
 export function useContribute(pool: Pool) {
   return useTransaction({
-    send: (program, amount: bigint) => contribute(program, pool, amount),
+    send: (program, deposit: Deposit) => contribute(program, pool, deposit),
     success: "Your money is in the pool.",
   });
 }
@@ -30,16 +34,34 @@ export function useSettlePool(pool: Pool) {
   });
 }
 
-export function useExpirePool(pool: Pool) {
+/** Closes the pool and returns the deposits of the wallets given when it runs. */
+export function useExpirePool(pool: Pool, success: string) {
   return useTransaction({
-    send: (program) => expirePool(program, pool),
-    success: "Pool marked expired. Contributors can take their money back.",
+    send: (program, contributors: PublicKey[]) =>
+      expireAndRefund(program, pool, contributors),
+    success,
   });
 }
 
-export function useClaimRefund(pool: Pool) {
+/** Sends deposits back to the wallets given when the mutation runs. */
+export function useSendRefunds(pool: Pool, success: string) {
   return useTransaction({
-    send: (program) => claimRefund(program, pool),
-    success: "Refunded. Your deposit is back in your wallet.",
+    send: (program, contributors: PublicKey[]) =>
+      sendRefunds(program, pool, contributors),
+    success,
+  });
+}
+
+export function useCloseRecord(pool: Pool) {
+  return useTransaction({
+    send: (program) => closeRecord(program, pool),
+    success: "Done. The SOL is back in your wallet.",
+  });
+}
+
+export function useCancelPool(pool: Pool) {
+  return useTransaction({
+    send: (program) => cancelPool(program, pool),
+    success: "Pool cancelled.",
   });
 }

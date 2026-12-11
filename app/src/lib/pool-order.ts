@@ -7,6 +7,7 @@ const PHASE_ORDER: Record<PoolPhase, number> = {
   open: 2,
   settled: 3,
   expired: 3,
+  cancelled: 3,
 };
 
 /** Sorts pools by how urgently they need attention, then by deadline. */

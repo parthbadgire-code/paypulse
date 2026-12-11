@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{transfer, Token, TokenAccount, Transfer};
 
-use crate::constants::{CONTRIBUTION_SEED, POOL_SEED, VAULT_SEED};
+use crate::constants::{CONTRIBUTION_SEED, MAX_NOTE_LEN, MIN_CONTRIBUTION, POOL_SEED, VAULT_SEED};
 use crate::errors::PayPulseError;
 use crate::events::ContributionMade;
 use crate::state::{ContributionRecord, Pool};
@@ -18,12 +18,13 @@ pub struct Contribute<'info> {
     )]
     pub pool: Account<'info, Pool>,
 
+    /// CHECK: The pool's vault, pinned by its seeds. See `custody`.
     #[account(
         mut,
         seeds = [VAULT_SEED, pool.key().as_ref()],
         bump = pool.vault_bump
     )]
-    pub pool_vault: Account<'info, TokenAccount>,
+    pub pool_vault: UncheckedAccount<'info>,
 
     #[account(
         mut,
@@ -46,8 +47,12 @@ pub struct Contribute<'info> {
 }
 
 impl Contribute<'_> {
-    pub fn contribute(&mut self, amount: u64, bumps: &ContributeBumps) -> Result<()> {
+    pub fn contribute(&mut self, amount: u64, note: String, bumps: &ContributeBumps) -> Result<()> {
         require!(amount > 0, PayPulseError::ZeroContributionAmount);
+        require!(
+            note.len() <= MAX_NOTE_LEN as usize,
+            PayPulseError::NoteTooLong
+        );
         require!(self.pool.is_funding(), PayPulseError::PoolNotFunding);
 
         let now = Clock::get()?.unix_timestamp;
@@ -55,9 +60,14 @@ impl Contribute<'_> {
             !self.pool.deadline_reached(now),
             PayPulseError::PoolDeadlinePassed
         );
+        let remaining = self.pool.remaining_amount();
         require!(
-            amount <= self.pool.remaining_amount(),
+            amount <= remaining,
             PayPulseError::ContributionExceedsTarget
+        );
+        require!(
+            amount >= MIN_CONTRIBUTION || amount == remaining,
+            PayPulseError::ContributionBelowMinimum
         );
 
         self.deposit(amount)?;
@@ -81,6 +91,7 @@ impl Contribute<'_> {
             pool: pool.key(),
             contributor: record.contributor,
             amount,
+            note,
             contributor_total: record.amount,
             pool_total: pool.total_contributed,
         });

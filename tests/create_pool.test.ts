@@ -1,6 +1,5 @@
 import { BN } from "@coral-xyz/anchor";
 import { getAccount } from "@solana/spl-token";
-import { PublicKey } from "@solana/web3.js";
 import { expect } from "chai";
 import { chainTime, DAY, HOUR } from "./support/clock";
 import { connection } from "./support/env";
@@ -13,26 +12,27 @@ import {
   openPool,
   statusOf,
 } from "./support/pools";
-import { Actor, createActor, createUsdcMint, usdc } from "./support/tokens";
+import {
+  Actor,
+  createActor,
+  createOtherToken,
+  usdc,
+  USDC_MINT,
+} from "./support/tokens";
 
 describe("UC-01 create_pool", () => {
-  let mint: PublicKey;
   let organizer: Actor;
   let recipient: Actor;
 
-  before(async () => {
-    mint = await createUsdcMint();
-  });
-
   beforeEach(async () => {
-    organizer = await createActor(mint);
-    recipient = await createActor(mint);
+    organizer = await createActor();
+    recipient = await createActor();
   });
 
   it("REQ-01: creates an active pool with nothing contributed", async () => {
     const deadline = (await chainTime()) + DAY;
 
-    const fixture = await openPool(mint, {
+    const fixture = await openPool({
       organizer,
       recipient,
       poolId: new BN(7),
@@ -51,15 +51,15 @@ describe("UC-01 create_pool", () => {
     expect(pool.poolId.toNumber()).to.equal(7);
     expect(pool.organizer.toBase58()).to.equal(organizer.publicKey.toBase58());
     expect(pool.recipient.toBase58()).to.equal(recipient.publicKey.toBase58());
-    expect(pool.usdcMint.toBase58()).to.equal(mint.toBase58());
+    expect(pool.usdcMint.toBase58()).to.equal(USDC_MINT.toBase58());
   });
 
   it("REQ-01: opens an empty vault that only the pool controls", async () => {
-    const fixture = await openPool(mint, { organizer, recipient });
+    const fixture = await openPool({ organizer, recipient });
 
     const vault = await getAccount(connection, fixture.vault);
     expect(Number(vault.amount)).to.equal(0);
-    expect(vault.mint.toBase58()).to.equal(mint.toBase58());
+    expect(vault.mint.toBase58()).to.equal(USDC_MINT.toBase58());
     expect(vault.owner.toBase58()).to.equal(fixture.address.toBase58());
   });
 
@@ -70,7 +70,6 @@ describe("UC-01 create_pool", () => {
       createPool({
         organizer,
         recipient: recipient.publicKey,
-        mint,
         poolId,
         target: 0,
         deadline: (await chainTime()) + DAY,
@@ -88,7 +87,6 @@ describe("UC-01 create_pool", () => {
       createPool({
         organizer,
         recipient: recipient.publicKey,
-        mint,
         poolId: new BN(1),
         target: usdc(500),
         deadline: (await chainTime()) - HOUR,
@@ -103,7 +101,6 @@ describe("UC-01 create_pool", () => {
       createPool({
         organizer,
         recipient: recipient.publicKey,
-        mint,
         poolId: new BN(1),
         target: usdc(500),
         deadline: await chainTime(),
@@ -113,10 +110,27 @@ describe("UC-01 create_pool", () => {
     );
   });
 
+  it("REQ-30: refuses a pool in a token other than USDC", async () => {
+    const other = await createOtherToken(organizer.publicKey);
+
+    await expectError(
+      createPool({
+        organizer,
+        recipient: recipient.publicKey,
+        mint: other.mint,
+        poolId: new BN(1),
+        target: usdc(500),
+        deadline: (await chainTime()) + DAY,
+        title: DEFAULT_TITLE,
+      }),
+      "UnsupportedMint",
+    );
+  });
+
   describe("title", () => {
     /** Opens an otherwise valid pool with the given title. */
     function openTitled(title: string) {
-      return openPool(mint, { organizer, recipient, title });
+      return openPool({ organizer, recipient, title });
     }
 
     it("REQ-28: refuses an empty title", async () => {

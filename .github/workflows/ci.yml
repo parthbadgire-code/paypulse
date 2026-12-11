@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  app:
+    name: App
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - name: Formatting
+        run: yarn prettier --check "tests/**/*.ts" "app/src/**/*.{ts,tsx,css}"
+      - name: Unit tests
+        run: yarn app:test
+      # The build writes the Next.js type file that the type check reads.
+      - name: Build
+        run: yarn build
+      - name: Lint and type check
+        run: yarn app:lint
+
+  # The program's own tests need a Surfpool validator and run locally:
+  # `yarn localnet`, then `yarn anchor:test`.
+  program:
+    name: Program
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Clippy, devnet build
+        run: cargo clippy --all-targets --features devnet -- -D warnings

@@ -25,6 +25,7 @@ export const createPool = {
     facts: [
       "You never hold the money. Deposits go straight to a vault only the program can move.",
       "Opening a pool costs a small one-time storage amount in SOL. PayPulse takes no fee.",
+      "You can remove the pool while nobody has paid in. After the first contribution it runs to the end.",
       "You get a link to share. Anyone with a wallet and USDC can pay in.",
     ],
   },

@@ -1,5 +1,6 @@
 import { SYSVAR_CLOCK_PUBKEY } from "@solana/web3.js";
 import { connection } from "./env";
+import { cheatcode } from "./surfnet";
 
 const UNIX_TIMESTAMP_OFFSET = 32;
 const POLL_INTERVAL_MS = 200;
@@ -7,6 +8,9 @@ const POLL_ATTEMPTS = 50;
 
 export const HOUR = 60 * 60;
 export const DAY = 24 * HOUR;
+
+/** How long after the deadline only the recipient can close a full pool. */
+export const GRACE_PERIOD = 7 * DAY;
 
 /** The validator's unix time in seconds, which is what the program reads from `Clock`. */
 export async function chainTime(): Promise<number> {
@@ -20,23 +24,9 @@ export async function chainTime(): Promise<number> {
  * `surfnet_timeTravel` cheatcode, and returns once the program can see it.
  */
 export async function travelTo(unixSeconds: number): Promise<void> {
-  const response = await fetch(connection.rpcEndpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "surfnet_timeTravel",
-      params: [{ absoluteTimestamp: unixSeconds * 1000 }],
-    }),
-  });
-
-  const body = (await response.json()) as { error?: unknown };
-  if (body.error) {
-    throw new Error(
-      `surfnet_timeTravel failed (is the validator surfpool?): ${JSON.stringify(body.error)}`,
-    );
-  }
+  await cheatcode("surfnet_timeTravel", [
+    { absoluteTimestamp: unixSeconds * 1000 },
+  ]);
 
   for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
     if ((await chainTime()) >= unixSeconds) return;

@@ -29,17 +29,14 @@ pub enum PayPulseError {
     #[msg("Pool deadline has not yet arrived.")]
     DeadlineNotReached,
 
-    #[msg("Funding target was successfully reached; cannot expire pool.")]
-    TargetAlreadyReached,
+    #[msg("A fully funded pool can only be expired 7 days after its deadline.")]
+    GracePeriodNotOver,
 
-    #[msg("Only the contributor can claim a refund for their own deposit.")]
-    UnauthorizedContributor,
+    #[msg("A refund can only be paid to the contributor who made the deposit.")]
+    ContributorMismatch,
 
     #[msg("Refunds can only be claimed on expired pools.")]
     PoolNotExpired,
-
-    #[msg("No refundable balance found or refund has already been claimed.")]
-    NothingToRefund,
 
     #[msg("Arithmetic overflow.")]
     MathOverflow,
@@ -49,4 +46,28 @@ pub enum PayPulseError {
 
     #[msg("Pool title is longer than 64 bytes.")]
     TitleTooLong,
+
+    #[msg("Pools can only be opened in USDC.")]
+    UnsupportedMint,
+
+    #[msg("Contribution is below the 1 USDC minimum and is not the exact remaining amount.")]
+    ContributionBelowMinimum,
+
+    #[msg("Contribution note is longer than 80 bytes.")]
+    NoteTooLong,
+
+    #[msg("Only the organizer can cancel this pool.")]
+    UnauthorizedOrganizer,
+
+    #[msg("A pool that holds contributions cannot be cancelled.")]
+    PoolHasContributions,
+
+    #[msg("This pool has already been cancelled.")]
+    PoolAlreadyCancelled,
+
+    #[msg("A contribution record can only be closed after its pool has paid out.")]
+    PoolNotSettled,
+
+    #[msg("A refund sent for someone else must go to their associated USDC account.")]
+    RefundAccountNotAssociated,
 }

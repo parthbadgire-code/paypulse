@@ -6,17 +6,30 @@ type PoolAccount = IdlAccounts<Paypulse>["pool"];
 type ContributionRecordAccount = IdlAccounts<Paypulse>["contributionRecord"];
 
 /** What the program stores. */
-export type PoolStatus = "funding" | "settled" | "expired";
+export type PoolStatus = "funding" | "settled" | "expired" | "cancelled";
 
 /**
  * What a person can do with a pool right now. `funding` splits into three:
  * still collecting, full and waiting on the recipient, or past its deadline
  * and waiting for someone to mark it expired.
  */
-export type PoolPhase = "open" | "full" | "overdue" | "settled" | "expired";
+export type PoolPhase =
+  "open" | "full" | "overdue" | "settled" | "expired" | "cancelled";
 
 /** Longest title the program stores, in UTF-8 bytes (`MAX_TITLE_LEN`). */
 export const MAX_TITLE_BYTES = 64;
+
+/** Longest note a deposit can carry, in UTF-8 bytes (`MAX_NOTE_LEN`). */
+export const MAX_NOTE_BYTES = 80;
+
+/** Smallest deposit in base units, unless it completes the pool (`MIN_CONTRIBUTION`). */
+export const MIN_CONTRIBUTION = 1_000_000n;
+
+/**
+ * Seconds after the deadline in which only the recipient can close a full
+ * pool (`SETTLEMENT_GRACE_PERIOD`). After that anyone can open refunds.
+ */
+export const SETTLEMENT_GRACE_PERIOD = 7 * 24 * 60 * 60;
 
 export interface Pool {
   address: PublicKey;
@@ -34,12 +47,15 @@ export interface Pool {
   status: PoolStatus;
 }
 
+/**
+ * A deposit still held by a pool. The program closes the record when it pays
+ * the deposit back, so a refunded contribution is simply no longer listed.
+ */
 export interface Contribution {
   pool: PublicKey;
   contributor: PublicKey;
   /** Base units this wallet has put in. */
   amount: bigint;
-  refunded: boolean;
 }
 
 export function toPool(address: PublicKey, account: PoolAccount): Pool {
@@ -63,7 +79,6 @@ export function toContribution(
     pool: account.pool,
     contributor: account.contributor,
     amount: toBigInt(account.amount),
-    refunded: account.refunded,
   };
 }
 
@@ -80,10 +95,12 @@ export function remaining(pool: Pick<Pool, "raised" | "target">): bigint {
   return pool.target - pool.raised;
 }
 
-/** What `contribution` can still take back from an expired pool. */
-export function refundable(contribution: Contribution | undefined): bigint {
-  if (!contribution || contribution.refunded) return 0n;
-  return contribution.amount;
+/** Whether a full pool has gone uncollected long enough for anyone to expire it. */
+export function collectionWindowOver(
+  pool: Pick<Pool, "deadline">,
+  now: number,
+): boolean {
+  return now >= pool.deadline + SETTLEMENT_GRACE_PERIOD;
 }
 
 function toBigInt(value: BN): bigint {

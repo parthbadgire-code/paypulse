@@ -13,6 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { openInWalletUrl, walletApps } from "@/lib/wallet/app-links";
 
 function isUsable(wallet: Wallet): boolean {
   return (
@@ -37,7 +38,7 @@ export function ConnectWalletDialog() {
           <DialogDescription>
             {usable.length > 0
               ? "Your wallet signs every step. PayPulse never holds your keys or your money."
-              : "No Solana wallet found in this browser. Install Phantom or Solflare, then reload this page."}
+              : "No Solana wallet found in this browser. On a phone, open this page inside your wallet app. On a computer, install Phantom or Solflare, then reload."}
           </DialogDescription>
         </DialogHeader>
         <ul className="flex flex-col gap-2">
@@ -65,6 +66,23 @@ export function ConnectWalletDialog() {
               </Button>
             </li>
           ))}
+          {usable.length === 0 &&
+            walletApps.map((app) => (
+              <li key={app.name}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="w-full justify-start"
+                  onClick={() =>
+                    window.location.assign(
+                      openInWalletUrl(app.browse, window.location),
+                    )
+                  }
+                >
+                  Open in {app.name}
+                </Button>
+              </li>
+            ))}
         </ul>
       </DialogContent>
     </Dialog>

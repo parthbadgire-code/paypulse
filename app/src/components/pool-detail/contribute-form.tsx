@@ -2,7 +2,12 @@
 
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import {
   InputGroup,
   InputGroupAddon,
@@ -16,16 +21,17 @@ import { poolActions } from "@/content/pool";
 import { useContribute } from "@/hooks/use-pool-actions";
 import { useTestFunds } from "@/hooks/use-test-funds";
 import { useUsdcBalance } from "@/hooks/use-usdc-balance";
-import { validateContribution } from "@/lib/pool-form";
+import { validateContribution, validateNote } from "@/lib/pool-form";
 import { type Pool, remaining } from "@/lib/program/pool";
 import { formatUsdc, parseUsdc } from "@/lib/usdc";
 import { ComposerBar } from "./composer-bar";
 
 interface ContributionValues {
+  note: string;
   amount: string;
 }
 
-/** The message box of a pool: type an amount, send it into the vault. */
+/** The message box of a pool: say what it is for, type an amount, send it into the vault. */
 export function ContributeForm({ pool }: { pool: Pool }) {
   const { data: balance = 0n } = useUsdcBalance();
   const contribute = useContribute(pool);
@@ -36,7 +42,7 @@ export function ContributeForm({ pool }: { pool: Pool }) {
     setValue,
     reset,
     formState: { errors },
-  } = useForm<ContributionValues>({ defaultValues: { amount: "" } });
+  } = useForm<ContributionValues>({ defaultValues: { note: "", amount: "" } });
 
   const needed = remaining(pool);
   const most = needed < balance ? needed : balance;
@@ -44,52 +50,72 @@ export function ContributeForm({ pool }: { pool: Pool }) {
   const send = handleSubmit((values) => {
     const amount = parseUsdc(values.amount);
     if (amount === null) return;
-    contribute.mutate(amount, { onSuccess: () => reset() });
+    contribute.mutate(
+      { amount, note: values.note.trim() },
+      { onSuccess: () => reset() },
+    );
   });
 
   return (
     <ComposerBar preview={poolActions.contribute.preview}>
       <form onSubmit={send} noValidate>
-        <Field data-invalid={errors.amount ? true : undefined}>
-          <FieldLabel htmlFor="amount" className="sr-only">
-            Amount in USDC
-          </FieldLabel>
-          <InputGroup className="bg-muted">
-            <InputGroupInput
-              id="amount"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder={`Up to ${formatUsdc(needed)}`}
-              aria-invalid={errors.amount ? true : undefined}
-              {...register("amount", {
-                validate: (text) =>
-                  validateContribution(text, { remaining: needed, balance }),
-              })}
-            />
-            <InputGroupAddon align="inline-end">
-              <InputGroupText>USDC</InputGroupText>
-              <InputGroupButton
-                disabled={most === 0n}
-                onClick={() =>
-                  setValue("amount", formatUsdc(most).replaceAll(",", ""), {
-                    shouldValidate: true,
-                  })
-                }
-              >
-                Max
-              </InputGroupButton>
-              <InputGroupButton
-                type="submit"
-                variant="default"
-                disabled={contribute.isPending}
-              >
-                {contribute.isPending && <Spinner data-icon="inline-start" />}
-                {poolActions.contribute.label}
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-          <FieldError errors={[errors.amount]} className="px-4" />
-        </Field>
+        <FieldGroup className="gap-2">
+          <Field data-invalid={errors.note ? true : undefined}>
+            <FieldLabel htmlFor="note" className="sr-only">
+              Note for the group
+            </FieldLabel>
+            <InputGroup className="bg-muted">
+              <InputGroupInput
+                id="note"
+                autoComplete="off"
+                placeholder={poolActions.contribute.notePlaceholder}
+                aria-invalid={errors.note ? true : undefined}
+                {...register("note", { validate: validateNote })}
+              />
+            </InputGroup>
+            <FieldError errors={[errors.note]} className="px-4" />
+          </Field>
+          <Field data-invalid={errors.amount ? true : undefined}>
+            <FieldLabel htmlFor="amount" className="sr-only">
+              Amount in USDC
+            </FieldLabel>
+            <InputGroup className="bg-muted">
+              <InputGroupInput
+                id="amount"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={`Up to ${formatUsdc(needed)}`}
+                aria-invalid={errors.amount ? true : undefined}
+                {...register("amount", {
+                  validate: (text) =>
+                    validateContribution(text, { remaining: needed, balance }),
+                })}
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupText>USDC</InputGroupText>
+                <InputGroupButton
+                  disabled={most === 0n}
+                  onClick={() =>
+                    setValue("amount", formatUsdc(most).replaceAll(",", ""), {
+                      shouldValidate: true,
+                    })
+                  }
+                >
+                  Max
+                </InputGroupButton>
+                <InputGroupButton
+                  type="submit"
+                  variant="default"
+                  disabled={contribute.isPending}
+                >
+                  {contribute.isPending && <Spinner data-icon="inline-start" />}
+                  {poolActions.contribute.label}
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+            <FieldError errors={[errors.amount]} className="px-4" />
+          </Field>
+        </FieldGroup>
       </form>
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm">

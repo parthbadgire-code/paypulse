@@ -9,10 +9,11 @@ type EventName = keyof Events;
 /** One thing that happened to a pool, read back from the program's events. */
 export type PoolEvent =
   | { kind: "created"; actor: PublicKey }
-  | { kind: "contributed"; actor: PublicKey; amount: bigint }
+  | { kind: "contributed"; actor: PublicKey; amount: bigint; note: string }
   | { kind: "settled"; actor: PublicKey; amount: bigint }
   | { kind: "expired" }
-  | { kind: "refunded"; actor: PublicKey; amount: bigint };
+  | { kind: "refunded"; actor: PublicKey; amount: bigint }
+  | { kind: "cancelled"; actor: PublicKey };
 
 export type PoolActivity = PoolEvent & {
   signature: string;
@@ -66,11 +67,12 @@ function toPoolEvent(name: EventName, data: unknown): PoolEvent {
       return { kind: "created", actor: organizer };
     }
     case "contributionMade": {
-      const { contributor, amount } = data as Events["contributionMade"];
+      const { contributor, amount, note } = data as Events["contributionMade"];
       return {
         kind: "contributed",
         actor: contributor,
         amount: toBigInt(amount),
+        note,
       };
     }
     case "poolSettled": {
@@ -82,6 +84,10 @@ function toPoolEvent(name: EventName, data: unknown): PoolEvent {
     case "refundClaimed": {
       const { contributor, amount } = data as Events["refundClaimed"];
       return { kind: "refunded", actor: contributor, amount: toBigInt(amount) };
+    }
+    case "poolCancelled": {
+      const { organizer } = data as Events["poolCancelled"];
+      return { kind: "cancelled", actor: organizer };
     }
   }
 }

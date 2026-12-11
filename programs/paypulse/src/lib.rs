@@ -2,11 +2,12 @@
 //!
 //! Contributors pool USDC toward a fixed target. If the target is met, the
 //! designated recipient claims all of it; if the deadline arrives first, each
-//! contributor reclaims their own deposit. The organizer never has custody.
+//! contributor gets their own deposit back. The organizer never has custody.
 
 use anchor_lang::prelude::*;
 
 pub mod constants;
+pub mod custody;
 pub mod errors;
 pub mod events;
 pub mod instructions;
@@ -32,9 +33,10 @@ pub mod paypulse {
             .create_pool(pool_id, target_amount, deadline, title, &ctx.bumps)
     }
 
-    /// IX-02: deposit USDC into a pool that is still funding.
-    pub fn contribute(ctx: Context<Contribute>, amount: u64) -> Result<()> {
-        ctx.accounts.contribute(amount, &ctx.bumps)
+    /// IX-02: deposit USDC into a pool that is still funding, with an
+    /// optional note that is published in the event.
+    pub fn contribute(ctx: Context<Contribute>, amount: u64, note: String) -> Result<()> {
+        ctx.accounts.contribute(amount, note, &ctx.bumps)
     }
 
     /// IX-03: pay a fully funded pool out to its recipient.
@@ -42,13 +44,26 @@ pub mod paypulse {
         ctx.accounts.settle_pool()
     }
 
-    /// IX-04: mark an underfunded pool expired once its deadline has arrived.
+    /// IX-04: mark a pool expired once its deadline has arrived, if it is
+    /// underfunded or was left uncollected past the grace period.
     pub fn expire_pool(ctx: Context<ExpirePool>) -> Result<()> {
         ctx.accounts.expire_pool()
     }
 
-    /// IX-05: return a contributor's deposit from an expired pool.
+    /// IX-05: return a contributor's deposit from an expired pool. Anyone can
+    /// send it; the money only ever goes to the contributor.
     pub fn claim_refund(ctx: Context<ClaimRefund>) -> Result<()> {
         ctx.accounts.claim_refund()
+    }
+
+    /// IX-06: let the organizer withdraw a pool nobody has paid into.
+    pub fn cancel_pool(ctx: Context<CancelPool>) -> Result<()> {
+        ctx.accounts.cancel_pool()
+    }
+
+    /// IX-07: let a contributor reclaim their record's rent after the pool
+    /// has paid out.
+    pub fn close_record(ctx: Context<CloseRecord>) -> Result<()> {
+        ctx.accounts.close_record()
     }
 }

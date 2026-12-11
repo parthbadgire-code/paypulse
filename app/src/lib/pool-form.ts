@@ -1,7 +1,11 @@
 import type { PublicKey } from "@solana/web3.js";
 import { parseAddress } from "./address";
 import type { PoolTerms } from "./program/instructions";
-import { MAX_TITLE_BYTES } from "./program/pool";
+import {
+  MAX_NOTE_BYTES,
+  MAX_TITLE_BYTES,
+  MIN_CONTRIBUTION,
+} from "./program/pool";
 import { formatUsdc, parseUsdc } from "./usdc";
 
 const HOUR = 60 * 60;
@@ -76,10 +80,20 @@ export function toPoolTerms(
 export function validateTitle(text: string): true | string {
   const title = text.trim();
   if (!title) return "Give the pool a title so people know what it is for.";
-  if (new TextEncoder().encode(title).length > MAX_TITLE_BYTES) {
+  if (byteLength(title) > MAX_TITLE_BYTES) {
     return "That title is too long. Shorten it a little.";
   }
   return true;
+}
+
+export function validateNote(text: string): true | string {
+  return byteLength(text.trim()) > MAX_NOTE_BYTES
+    ? "That note is too long. Shorten it a little."
+    : true;
+}
+
+function byteLength(text: string): number {
+  return new TextEncoder().encode(text).length;
 }
 
 export function validateTarget(text: string): true | string {
@@ -115,6 +129,11 @@ export function validateContribution(
   }
   if (amount > limits.balance) {
     return `This wallet holds ${formatUsdc(limits.balance)} USDC.`;
+  }
+  if (amount < MIN_CONTRIBUTION && amount !== limits.remaining) {
+    return limits.remaining < MIN_CONTRIBUTION
+      ? `Put in the last ${formatUsdc(limits.remaining)} USDC exactly.`
+      : "The smallest contribution is 1 USDC.";
   }
   return true;
 }

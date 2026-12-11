@@ -4,7 +4,12 @@ import {
   getAssociatedTokenAddressSync,
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
-import { type PublicKey, SystemProgram } from "@solana/web3.js";
+import {
+  type PublicKey,
+  SystemProgram,
+  Transaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
 import type { PaypulseProgram } from "./client";
 import { findContributionRecord, findPool, findVault } from "./pda";
 import type { Pool } from "./pool";
@@ -45,16 +50,22 @@ export async function createPool(
   return { signature, pool };
 }
 
-/** Moves `amount` from the connected wallet into the pool's vault. */
+/** What a contributor sends: an amount in base units and a note, which may be empty. */
+export interface Deposit {
+  amount: bigint;
+  note: string;
+}
+
+/** Moves the deposit from the connected wallet into the pool's vault. */
 export function contribute(
   program: PaypulseProgram,
   pool: Pool,
-  amount: bigint,
+  { amount, note }: Deposit,
 ): Promise<string> {
   const contributor = signer(program);
 
   return program.methods
-    .contribute(toBN(amount))
+    .contribute(toBN(amount), note)
     .accountsStrict({
       contributor,
       pool: pool.address,
@@ -79,59 +90,138 @@ export function settlePool(
     .settlePool()
     .accountsStrict({
       recipient,
+      organizer: pool.organizer,
       pool: pool.address,
       poolVault: findVault(pool.address),
+      usdcMint: pool.mint,
       recipientUsdc,
       tokenProgram: TOKEN_PROGRAM_ID,
     })
-    .preInstructions([ensureTokenAccount(recipient, recipientUsdc, pool.mint)])
+    .preInstructions([ensureTokenAccount(recipient, recipient, pool.mint)])
     .rpc();
 }
 
-/** Closes a pool that missed its target. Any wallet may do this after the deadline. */
-export function expirePool(
+/**
+ * Closes a pool that missed its target, or a full one its recipient left
+ * uncollected, and sends each of `contributors` their deposit back in the
+ * same signature. Any wallet may do this once the program allows it.
+ */
+export async function expireAndRefund(
+  program: PaypulseProgram,
+  pool: Pool,
+  contributors: PublicKey[],
+): Promise<string[]> {
+  const expire = await program.methods
+    .expirePool()
+    .accountsStrict({ caller: signer(program), pool: pool.address })
+    .instruction();
+  return sendRefunds(program, pool, contributors, [expire]);
+}
+
+/** Refunds that fit in one transaction with room to spare. */
+const REFUNDS_PER_TRANSACTION = 4;
+
+/**
+ * Sends each of `contributors` their deposit back from an expired pool. The
+ * program pays the wallet stored with each deposit and nobody else; the
+ * connected wallet pays the fees, and for a USDC account if a contributor no
+ * longer has one. `first` runs before the first refund. The wallet signs
+ * every batch at once.
+ */
+export async function sendRefunds(
+  program: PaypulseProgram,
+  pool: Pool,
+  contributors: PublicKey[],
+  first: TransactionInstruction[] = [],
+): Promise<string[]> {
+  const { provider } = program;
+  if (!provider.sendAll) throw new Error("Connect a wallet first.");
+  const caller = signer(program);
+
+  const refunds = await Promise.all(
+    contributors.map(async (contributor) => [
+      ensureTokenAccount(caller, contributor, pool.mint),
+      await program.methods
+        .claimRefund()
+        .accountsStrict({
+          caller,
+          contributor,
+          organizer: pool.organizer,
+          pool: pool.address,
+          poolVault: findVault(pool.address),
+          usdcMint: pool.mint,
+          contributionRecord: findContributionRecord(pool.address, contributor),
+          contributorUsdc: getAssociatedTokenAddressSync(
+            pool.mint,
+            contributor,
+          ),
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .instruction(),
+    ]),
+  );
+
+  const batches = [first];
+  refunds.forEach((refund, index) => {
+    if (index > 0 && index % REFUNDS_PER_TRANSACTION === 0) batches.push([]);
+    batches.at(-1)!.push(...refund);
+  });
+  return provider.sendAll(
+    batches
+      .filter((batch) => batch.length > 0)
+      .map((batch) => ({ tx: new Transaction().add(...batch) })),
+  );
+}
+
+/** Cancels a pool nobody has paid into. Only its organizer can. */
+export function cancelPool(
   program: PaypulseProgram,
   pool: Pool,
 ): Promise<string> {
   return program.methods
-    .expirePool()
-    .accountsStrict({ caller: signer(program), pool: pool.address })
+    .cancelPool()
+    .accountsStrict({
+      organizer: signer(program),
+      pool: pool.address,
+      poolVault: findVault(pool.address),
+      usdcMint: pool.mint,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
     .rpc();
 }
 
-/** Returns the connected wallet's own deposit from an expired pool. */
-export function claimRefund(
+/**
+ * Closes the connected wallet's record in a pool that has paid out, which
+ * returns the SOL it cost to open.
+ */
+export function closeRecord(
   program: PaypulseProgram,
   pool: Pool,
 ): Promise<string> {
   const contributor = signer(program);
-  const contributorUsdc = getAssociatedTokenAddressSync(pool.mint, contributor);
 
   return program.methods
-    .claimRefund()
+    .closeRecord()
     .accountsStrict({
       contributor,
       pool: pool.address,
-      poolVault: findVault(pool.address),
-      contributorUsdc,
       contributionRecord: findContributionRecord(pool.address, contributor),
-      tokenProgram: TOKEN_PROGRAM_ID,
     })
-    .preInstructions([
-      ensureTokenAccount(contributor, contributorUsdc, pool.mint),
-    ])
     .rpc();
 }
 
-/** Creates the owner's token account if it does not exist yet, so a payout cannot fail on it. */
+/**
+ * Creates the owner's token account at `payer`'s cost if it does not exist
+ * yet, so a payout cannot fail on it.
+ */
 function ensureTokenAccount(
+  payer: PublicKey,
   owner: PublicKey,
-  tokenAccount: PublicKey,
   mint: PublicKey,
 ) {
   return createAssociatedTokenAccountIdempotentInstruction(
-    owner,
-    tokenAccount,
+    payer,
+    getAssociatedTokenAddressSync(mint, owner),
     owner,
     mint,
   );

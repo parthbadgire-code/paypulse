@@ -31,7 +31,7 @@ export function usePool(address: PublicKey) {
   });
 }
 
-/** Everyone who has put money into the pool. */
+/** The deposits the pool still holds. */
 export function useContributions(pool: PublicKey) {
   const program = useProgram();
   return useQuery({

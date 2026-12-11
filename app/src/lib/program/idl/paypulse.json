@@ -8,26 +8,27 @@
   },
   "instructions": [
     {
-      "name": "claim_refund",
+      "name": "cancel_pool",
       "docs": [
-        "IX-05: return a contributor's deposit from an expired pool."
+        "IX-06: let the organizer withdraw a pool nobody has paid into."
       ],
       "discriminator": [
-        15,
-        16,
-        30,
-        161,
-        255,
-        228,
-        97,
-        60
+        211,
+        11,
+        27,
+        100,
+        252,
+        115,
+        57,
+        77
       ],
       "accounts": [
         {
-          "name": "contributor",
+          "name": "organizer",
+          "writable": true,
           "signer": true,
           "relations": [
-            "contribution_record"
+            "pool"
           ]
         },
         {
@@ -80,7 +81,103 @@
           }
         },
         {
-          "name": "contributor_usdc",
+          "name": "usdc_mint",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claim_refund",
+      "docs": [
+        "IX-05: return a contributor's deposit from an expired pool. Anyone can",
+        "send it; the money only ever goes to the contributor."
+      ],
+      "discriminator": [
+        15,
+        16,
+        30,
+        161,
+        255,
+        228,
+        97,
+        60
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Whoever sends the refund. It can be anyone, because the money can only",
+            "go to the contributor."
+          ],
+          "signer": true
+        },
+        {
+          "name": "contributor",
+          "writable": true,
+          "relations": [
+            "contribution_record"
+          ]
+        },
+        {
+          "name": "organizer",
+          "writable": true
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.organizer",
+                "account": "Pool"
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint",
           "writable": true
         },
         {
@@ -118,6 +215,10 @@
           }
         },
         {
+          "name": "contributor_usdc",
+          "writable": true
+        },
+        {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
@@ -125,9 +226,98 @@
       "args": []
     },
     {
+      "name": "close_record",
+      "docs": [
+        "IX-07: let a contributor reclaim their record's rent after the pool",
+        "has paid out."
+      ],
+      "discriminator": [
+        111,
+        192,
+        122,
+        188,
+        38,
+        234,
+        242,
+        249
+      ],
+      "accounts": [
+        {
+          "name": "contributor",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "contribution_record"
+          ]
+        },
+        {
+          "name": "pool",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.organizer",
+                "account": "Pool"
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "contribution_record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  116,
+                  114,
+                  105,
+                  98,
+                  117,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "contribution_record.contributor",
+                "account": "ContributionRecord"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "contribute",
       "docs": [
-        "IX-02: deposit USDC into a pool that is still funding."
+        "IX-02: deposit USDC into a pool that is still funding, with an",
+        "optional note that is published in the event."
       ],
       "discriminator": [
         82,
@@ -244,6 +434,10 @@
         {
           "name": "amount",
           "type": "u64"
+        },
+        {
+          "name": "note",
+          "type": "string"
         }
       ]
     },
@@ -272,7 +466,8 @@
           "name": "recipient"
         },
         {
-          "name": "usdc_mint"
+          "name": "usdc_mint",
+          "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
         },
         {
           "name": "pool",
@@ -352,7 +547,8 @@
     {
       "name": "expire_pool",
       "docs": [
-        "IX-04: mark an underfunded pool expired once its deadline has arrived."
+        "IX-04: mark a pool expired once its deadline has arrived, if it is",
+        "underfunded or was left uncollected past the grace period."
       ],
       "discriminator": [
         197,
@@ -423,6 +619,10 @@
           ]
         },
         {
+          "name": "organizer",
+          "writable": true
+        },
+        {
           "name": "pool",
           "writable": true,
           "pda": {
@@ -470,6 +670,10 @@
               }
             ]
           }
+        },
+        {
+          "name": "usdc_mint",
+          "writable": true
         },
         {
           "name": "recipient_usdc",
@@ -523,6 +727,19 @@
         96,
         131,
         199
+      ]
+    },
+    {
+      "name": "PoolCancelled",
+      "discriminator": [
+        204,
+        15,
+        86,
+        4,
+        124,
+        97,
+        170,
+        173
       ]
     },
     {
@@ -626,13 +843,13 @@
     },
     {
       "code": 6009,
-      "name": "TargetAlreadyReached",
-      "msg": "Funding target was successfully reached; cannot expire pool."
+      "name": "GracePeriodNotOver",
+      "msg": "A fully funded pool can only be expired 7 days after its deadline."
     },
     {
       "code": 6010,
-      "name": "UnauthorizedContributor",
-      "msg": "Only the contributor can claim a refund for their own deposit."
+      "name": "ContributorMismatch",
+      "msg": "A refund can only be paid to the contributor who made the deposit."
     },
     {
       "code": 6011,
@@ -641,23 +858,58 @@
     },
     {
       "code": 6012,
-      "name": "NothingToRefund",
-      "msg": "No refundable balance found or refund has already been claimed."
-    },
-    {
-      "code": 6013,
       "name": "MathOverflow",
       "msg": "Arithmetic overflow."
     },
     {
-      "code": 6014,
+      "code": 6013,
       "name": "EmptyTitle",
       "msg": "Pool title must not be empty."
     },
     {
-      "code": 6015,
+      "code": 6014,
       "name": "TitleTooLong",
       "msg": "Pool title is longer than 64 bytes."
+    },
+    {
+      "code": 6015,
+      "name": "UnsupportedMint",
+      "msg": "Pools can only be opened in USDC."
+    },
+    {
+      "code": 6016,
+      "name": "ContributionBelowMinimum",
+      "msg": "Contribution is below the 1 USDC minimum and is not the exact remaining amount."
+    },
+    {
+      "code": 6017,
+      "name": "NoteTooLong",
+      "msg": "Contribution note is longer than 80 bytes."
+    },
+    {
+      "code": 6018,
+      "name": "UnauthorizedOrganizer",
+      "msg": "Only the organizer can cancel this pool."
+    },
+    {
+      "code": 6019,
+      "name": "PoolHasContributions",
+      "msg": "A pool that holds contributions cannot be cancelled."
+    },
+    {
+      "code": 6020,
+      "name": "PoolAlreadyCancelled",
+      "msg": "This pool has already been cancelled."
+    },
+    {
+      "code": 6021,
+      "name": "PoolNotSettled",
+      "msg": "A contribution record can only be closed after its pool has paid out."
+    },
+    {
+      "code": 6022,
+      "name": "RefundAccountNotAssociated",
+      "msg": "A refund sent for someone else must go to their associated USDC account."
     }
   ],
   "types": [
@@ -679,6 +931,13 @@
             "type": "u64"
           },
           {
+            "name": "note",
+            "docs": [
+              "What the contributor wrote with this deposit. May be empty."
+            ],
+            "type": "string"
+          },
+          {
             "name": "contributor_total",
             "docs": [
               "The contributor's recorded deposit after this contribution."
@@ -698,7 +957,9 @@
     {
       "name": "ContributionRecord",
       "docs": [
-        "What one wallet has deposited into one pool.",
+        "What one wallet has deposited into one pool. Closed when the deposit is",
+        "refunded, or by its contributor once the pool has paid out, so an existing",
+        "record always holds a positive amount.",
         "",
         "PDA: `[\"contribution\", pool, contributor]`"
       ],
@@ -719,13 +980,6 @@
               "Sum of this wallet's deposits, in base units."
             ],
             "type": "u64"
-          },
-          {
-            "name": "refunded",
-            "docs": [
-              "Set once the deposit has been paid back after expiry."
-            ],
-            "type": "bool"
           },
           {
             "name": "bump",
@@ -827,6 +1081,22 @@
       }
     },
     {
+      "name": "PoolCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "organizer",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
       "name": "PoolCreated",
       "type": {
         "kind": "struct",
@@ -905,7 +1175,8 @@
     {
       "name": "PoolStatus",
       "docs": [
-        "Lifecycle of a pool. `Settled` and `Expired` are terminal."
+        "Lifecycle of a pool. Every state but `Funding` is final, except that an",
+        "`Expired` pool nobody ever paid into can still be `Cancelled`."
       ],
       "type": {
         "kind": "enum",
@@ -918,6 +1189,9 @@
           },
           {
             "name": "Expired"
+          },
+          {
+            "name": "Cancelled"
           }
         ]
       }
@@ -953,6 +1227,14 @@
       "value": "[99, 111, 110, 116, 114, 105, 98, 117, 116, 105, 111, 110]"
     },
     {
+      "name": "MAX_NOTE_LEN",
+      "docs": [
+        "Longest note a contributor can attach to a deposit, in UTF-8 bytes."
+      ],
+      "type": "u32",
+      "value": "80"
+    },
+    {
       "name": "MAX_TITLE_LEN",
       "docs": [
         "Longest pool title the program stores, in UTF-8 bytes."
@@ -961,12 +1243,30 @@
       "value": "64"
     },
     {
+      "name": "MIN_CONTRIBUTION",
+      "docs": [
+        "Smallest deposit a pool accepts, in base units (1 USDC), unless the deposit",
+        "is exactly the amount the pool still needs."
+      ],
+      "type": "u64",
+      "value": "1000000"
+    },
+    {
       "name": "POOL_SEED",
       "docs": [
         "Seed prefix of a [`Pool`](crate::state::Pool) account."
       ],
       "type": "bytes",
       "value": "[112, 111, 111, 108]"
+    },
+    {
+      "name": "SETTLEMENT_GRACE_PERIOD",
+      "docs": [
+        "Seconds after the deadline during which only the recipient can close a",
+        "fully funded pool (7 days). After that anyone can expire it for refunds."
+      ],
+      "type": "i64",
+      "value": "604800"
     },
     {
       "name": "VAULT_SEED",

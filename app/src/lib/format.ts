@@ -36,6 +36,20 @@ export function formatDateTime(unixSeconds: number): string {
   return DATE_TIME.format(new Date(unixSeconds * 1000));
 }
 
+const DATE_TIME_UTC = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "UTC",
+  timeZoneName: "short",
+});
+
+/** "Dec 12, 6:00 PM UTC", for places that cannot know the reader's time zone. */
+export function formatDateTimeUtc(unixSeconds: number): string {
+  return DATE_TIME_UTC.format(new Date(unixSeconds * 1000));
+}
+
 /** "6:00 PM" */
 export function formatClockTime(unixSeconds: number): string {
   return CLOCK_TIME.format(new Date(unixSeconds * 1000));

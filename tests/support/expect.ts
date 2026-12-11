@@ -20,3 +20,21 @@ export async function expectError(
   }
   expect.fail(`expected the transaction to fail with ${code}`);
 }
+
+/**
+ * Asserts that `tx` fails with `fragment` in its logs, for failures raised by
+ * another program, which carry no PayPulse error name.
+ */
+export async function expectFailureLog(
+  tx: Promise<unknown>,
+  fragment: string,
+): Promise<void> {
+  try {
+    await tx;
+  } catch (err) {
+    const logs = (err as { logs?: string[] }).logs ?? [];
+    expect(logs.join("\n")).to.contain(fragment);
+    return;
+  }
+  expect.fail(`expected the transaction to fail with "${fragment}"`);
+}

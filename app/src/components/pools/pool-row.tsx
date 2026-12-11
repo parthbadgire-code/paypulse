@@ -5,6 +5,7 @@ import { PoolStatusBadge } from "@/components/pool/pool-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { routes } from "@/config/site";
 import { formatDuration, shortAddress } from "@/lib/format";
+import { RECIPIENT_ROLE } from "@/lib/pool-roles";
 import { type Pool, type PoolPhase } from "@/lib/program/pool";
 import { formatUsdc } from "@/lib/usdc";
 
@@ -19,6 +20,8 @@ interface PoolRowProps {
 
 /** A pool as one line of the inbox. */
 export function PoolRow({ pool, phase, secondsLeft, roles }: PoolRowProps) {
+  const collectable = phase === "full" && roles.includes(RECIPIENT_ROLE);
+
   return (
     <Link
       href={routes.pool(pool.address.toBase58())}
@@ -30,7 +33,11 @@ export function PoolRow({ pool, phase, secondsLeft, roles }: PoolRowProps) {
           <p className="truncate font-heading text-lg font-bold">
             {pool.title}
           </p>
-          <PoolStatusBadge phase={phase} />
+          {collectable ? (
+            <Badge>Ready to collect</Badge>
+          ) : (
+            <PoolStatusBadge phase={phase} />
+          )}
         </div>
         <PoolProgress
           phase={phase}

@@ -1,7 +1,8 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{transfer, Token, TokenAccount, Transfer};
+use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::constants::{POOL_SEED, VAULT_SEED};
+use crate::custody::{close_vault, pay_from_vault};
 use crate::errors::PayPulseError;
 use crate::events::PoolSettled;
 use crate::state::{Pool, PoolStatus};
@@ -9,6 +10,10 @@ use crate::state::{Pool, PoolStatus};
 #[derive(Accounts)]
 pub struct SettlePool<'info> {
     pub recipient: Signer<'info>,
+
+    /// CHECK: Only receives the vault's rent, which it paid when it opened the pool.
+    #[account(mut, address = pool.organizer)]
+    pub organizer: UncheckedAccount<'info>,
 
     #[account(
         mut,
@@ -18,12 +23,18 @@ pub struct SettlePool<'info> {
     )]
     pub pool: Account<'info, Pool>,
 
+    /// CHECK: The pool's vault, pinned by its seeds. See `custody`.
     #[account(
         mut,
         seeds = [VAULT_SEED, pool.key().as_ref()],
         bump = pool.vault_bump
     )]
-    pub pool_vault: Account<'info, TokenAccount>,
+    pub pool_vault: UncheckedAccount<'info>,
+
+    // Writable because closing the vault burns anything sent to it outside a
+    // deposit.
+    #[account(mut, address = pool.usdc_mint)]
+    pub usdc_mint: Account<'info, Mint>,
 
     #[account(
         mut,
@@ -41,7 +52,20 @@ impl SettlePool<'_> {
         require!(self.pool.is_fully_funded(), PayPulseError::TargetNotReached);
 
         let amount = self.pool.total_contributed;
-        self.pay_recipient(amount)?;
+        pay_from_vault(
+            &self.pool,
+            &self.pool_vault,
+            &self.recipient_usdc,
+            &self.token_program,
+            amount,
+        )?;
+        close_vault(
+            &self.pool,
+            &self.pool_vault,
+            &self.usdc_mint,
+            &self.organizer,
+            &self.token_program,
+        )?;
         self.pool.status = PoolStatus::Settled;
 
         emit!(PoolSettled {
@@ -51,30 +75,5 @@ impl SettlePool<'_> {
         });
 
         Ok(())
-    }
-
-    fn pay_recipient(&self, amount: u64) -> Result<()> {
-        let pool_id = self.pool.pool_id.to_le_bytes();
-        let signer_seeds: &[&[&[u8]]] = &[&[
-            POOL_SEED,
-            self.pool.organizer.as_ref(),
-            &pool_id,
-            &[self.pool.bump],
-        ]];
-
-        let accounts = Transfer {
-            from: self.pool_vault.to_account_info(),
-            to: self.recipient_usdc.to_account_info(),
-            authority: self.pool.to_account_info(),
-        };
-
-        transfer(
-            CpiContext::new_with_signer(
-                self.token_program.to_account_info(),
-                accounts,
-                signer_seeds,
-            ),
-            amount,
-        )
     }
 }

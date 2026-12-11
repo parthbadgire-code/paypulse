@@ -14,26 +14,27 @@ export type Paypulse = {
   },
   "instructions": [
     {
-      "name": "claimRefund",
+      "name": "cancelPool",
       "docs": [
-        "IX-05: return a contributor's deposit from an expired pool."
+        "IX-06: let the organizer withdraw a pool nobody has paid into."
       ],
       "discriminator": [
-        15,
-        16,
-        30,
-        161,
-        255,
-        228,
-        97,
-        60
+        211,
+        11,
+        27,
+        100,
+        252,
+        115,
+        57,
+        77
       ],
       "accounts": [
         {
-          "name": "contributor",
+          "name": "organizer",
+          "writable": true,
           "signer": true,
           "relations": [
-            "contributionRecord"
+            "pool"
           ]
         },
         {
@@ -86,7 +87,103 @@ export type Paypulse = {
           }
         },
         {
-          "name": "contributorUsdc",
+          "name": "usdcMint",
+          "writable": true
+        },
+        {
+          "name": "tokenProgram",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claimRefund",
+      "docs": [
+        "IX-05: return a contributor's deposit from an expired pool. Anyone can",
+        "send it; the money only ever goes to the contributor."
+      ],
+      "discriminator": [
+        15,
+        16,
+        30,
+        161,
+        255,
+        228,
+        97,
+        60
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Whoever sends the refund. It can be anyone, because the money can only",
+            "go to the contributor."
+          ],
+          "signer": true
+        },
+        {
+          "name": "contributor",
+          "writable": true,
+          "relations": [
+            "contributionRecord"
+          ]
+        },
+        {
+          "name": "organizer",
+          "writable": true
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.organizer",
+                "account": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "poolVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdcMint",
           "writable": true
         },
         {
@@ -124,6 +221,10 @@ export type Paypulse = {
           }
         },
         {
+          "name": "contributorUsdc",
+          "writable": true
+        },
+        {
           "name": "tokenProgram",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
@@ -131,9 +232,98 @@ export type Paypulse = {
       "args": []
     },
     {
+      "name": "closeRecord",
+      "docs": [
+        "IX-07: let a contributor reclaim their record's rent after the pool",
+        "has paid out."
+      ],
+      "discriminator": [
+        111,
+        192,
+        122,
+        188,
+        38,
+        234,
+        242,
+        249
+      ],
+      "accounts": [
+        {
+          "name": "contributor",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "contributionRecord"
+          ]
+        },
+        {
+          "name": "pool",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.organizer",
+                "account": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "contributionRecord",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  116,
+                  114,
+                  105,
+                  98,
+                  117,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "contribution_record.contributor",
+                "account": "contributionRecord"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "contribute",
       "docs": [
-        "IX-02: deposit USDC into a pool that is still funding."
+        "IX-02: deposit USDC into a pool that is still funding, with an",
+        "optional note that is published in the event."
       ],
       "discriminator": [
         82,
@@ -250,6 +440,10 @@ export type Paypulse = {
         {
           "name": "amount",
           "type": "u64"
+        },
+        {
+          "name": "note",
+          "type": "string"
         }
       ]
     },
@@ -278,7 +472,8 @@ export type Paypulse = {
           "name": "recipient"
         },
         {
-          "name": "usdcMint"
+          "name": "usdcMint",
+          "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
         },
         {
           "name": "pool",
@@ -358,7 +553,8 @@ export type Paypulse = {
     {
       "name": "expirePool",
       "docs": [
-        "IX-04: mark an underfunded pool expired once its deadline has arrived."
+        "IX-04: mark a pool expired once its deadline has arrived, if it is",
+        "underfunded or was left uncollected past the grace period."
       ],
       "discriminator": [
         197,
@@ -429,6 +625,10 @@ export type Paypulse = {
           ]
         },
         {
+          "name": "organizer",
+          "writable": true
+        },
+        {
           "name": "pool",
           "writable": true,
           "pda": {
@@ -476,6 +676,10 @@ export type Paypulse = {
               }
             ]
           }
+        },
+        {
+          "name": "usdcMint",
+          "writable": true
         },
         {
           "name": "recipientUsdc",
@@ -529,6 +733,19 @@ export type Paypulse = {
         96,
         131,
         199
+      ]
+    },
+    {
+      "name": "poolCancelled",
+      "discriminator": [
+        204,
+        15,
+        86,
+        4,
+        124,
+        97,
+        170,
+        173
       ]
     },
     {
@@ -632,13 +849,13 @@ export type Paypulse = {
     },
     {
       "code": 6009,
-      "name": "targetAlreadyReached",
-      "msg": "Funding target was successfully reached; cannot expire pool."
+      "name": "gracePeriodNotOver",
+      "msg": "A fully funded pool can only be expired 7 days after its deadline."
     },
     {
       "code": 6010,
-      "name": "unauthorizedContributor",
-      "msg": "Only the contributor can claim a refund for their own deposit."
+      "name": "contributorMismatch",
+      "msg": "A refund can only be paid to the contributor who made the deposit."
     },
     {
       "code": 6011,
@@ -647,23 +864,58 @@ export type Paypulse = {
     },
     {
       "code": 6012,
-      "name": "nothingToRefund",
-      "msg": "No refundable balance found or refund has already been claimed."
-    },
-    {
-      "code": 6013,
       "name": "mathOverflow",
       "msg": "Arithmetic overflow."
     },
     {
-      "code": 6014,
+      "code": 6013,
       "name": "emptyTitle",
       "msg": "Pool title must not be empty."
     },
     {
-      "code": 6015,
+      "code": 6014,
       "name": "titleTooLong",
       "msg": "Pool title is longer than 64 bytes."
+    },
+    {
+      "code": 6015,
+      "name": "unsupportedMint",
+      "msg": "Pools can only be opened in USDC."
+    },
+    {
+      "code": 6016,
+      "name": "contributionBelowMinimum",
+      "msg": "Contribution is below the 1 USDC minimum and is not the exact remaining amount."
+    },
+    {
+      "code": 6017,
+      "name": "noteTooLong",
+      "msg": "Contribution note is longer than 80 bytes."
+    },
+    {
+      "code": 6018,
+      "name": "unauthorizedOrganizer",
+      "msg": "Only the organizer can cancel this pool."
+    },
+    {
+      "code": 6019,
+      "name": "poolHasContributions",
+      "msg": "A pool that holds contributions cannot be cancelled."
+    },
+    {
+      "code": 6020,
+      "name": "poolAlreadyCancelled",
+      "msg": "This pool has already been cancelled."
+    },
+    {
+      "code": 6021,
+      "name": "poolNotSettled",
+      "msg": "A contribution record can only be closed after its pool has paid out."
+    },
+    {
+      "code": 6022,
+      "name": "refundAccountNotAssociated",
+      "msg": "A refund sent for someone else must go to their associated USDC account."
     }
   ],
   "types": [
@@ -685,6 +937,13 @@ export type Paypulse = {
             "type": "u64"
           },
           {
+            "name": "note",
+            "docs": [
+              "What the contributor wrote with this deposit. May be empty."
+            ],
+            "type": "string"
+          },
+          {
             "name": "contributorTotal",
             "docs": [
               "The contributor's recorded deposit after this contribution."
@@ -704,7 +963,9 @@ export type Paypulse = {
     {
       "name": "contributionRecord",
       "docs": [
-        "What one wallet has deposited into one pool.",
+        "What one wallet has deposited into one pool. Closed when the deposit is",
+        "refunded, or by its contributor once the pool has paid out, so an existing",
+        "record always holds a positive amount.",
         "",
         "PDA: `[\"contribution\", pool, contributor]`"
       ],
@@ -725,13 +986,6 @@ export type Paypulse = {
               "Sum of this wallet's deposits, in base units."
             ],
             "type": "u64"
-          },
-          {
-            "name": "refunded",
-            "docs": [
-              "Set once the deposit has been paid back after expiry."
-            ],
-            "type": "bool"
           },
           {
             "name": "bump",
@@ -833,6 +1087,22 @@ export type Paypulse = {
       }
     },
     {
+      "name": "poolCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "organizer",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
       "name": "poolCreated",
       "type": {
         "kind": "struct",
@@ -911,7 +1181,8 @@ export type Paypulse = {
     {
       "name": "poolStatus",
       "docs": [
-        "Lifecycle of a pool. `Settled` and `Expired` are terminal."
+        "Lifecycle of a pool. Every state but `Funding` is final, except that an",
+        "`Expired` pool nobody ever paid into can still be `Cancelled`."
       ],
       "type": {
         "kind": "enum",
@@ -924,6 +1195,9 @@ export type Paypulse = {
           },
           {
             "name": "expired"
+          },
+          {
+            "name": "cancelled"
           }
         ]
       }
@@ -959,6 +1233,14 @@ export type Paypulse = {
       "value": "[99, 111, 110, 116, 114, 105, 98, 117, 116, 105, 111, 110]"
     },
     {
+      "name": "maxNoteLen",
+      "docs": [
+        "Longest note a contributor can attach to a deposit, in UTF-8 bytes."
+      ],
+      "type": "u32",
+      "value": "80"
+    },
+    {
       "name": "maxTitleLen",
       "docs": [
         "Longest pool title the program stores, in UTF-8 bytes."
@@ -967,12 +1249,30 @@ export type Paypulse = {
       "value": "64"
     },
     {
+      "name": "minContribution",
+      "docs": [
+        "Smallest deposit a pool accepts, in base units (1 USDC), unless the deposit",
+        "is exactly the amount the pool still needs."
+      ],
+      "type": "u64",
+      "value": "1000000"
+    },
+    {
       "name": "poolSeed",
       "docs": [
         "Seed prefix of a [`Pool`](crate::state::Pool) account."
       ],
       "type": "bytes",
       "value": "[112, 111, 111, 108]"
+    },
+    {
+      "name": "settlementGracePeriod",
+      "docs": [
+        "Seconds after the deadline during which only the recipient can close a",
+        "fully funded pool (7 days). After that anyone can expire it for refunds."
+      ],
+      "type": "i64",
+      "value": "604800"
     },
     {
       "name": "vaultSeed",
