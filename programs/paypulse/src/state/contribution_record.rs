@@ -1,7 +1,8 @@
 use anchor_lang::prelude::*;
 
 /// What one wallet has deposited into one pool. Closed when the deposit is
-/// refunded, so an existing record always holds a positive amount.
+/// refunded, or by its contributor once the pool has paid out, so an existing
+/// record always holds a positive amount.
 ///
 /// PDA: `["contribution", pool, contributor]`
 #[account]

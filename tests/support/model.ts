@@ -40,7 +40,12 @@ export class PoolModel {
   contributed = 0;
   refunded = 0;
   paidOut = 0;
-  /** Open contribution records. A refund closes the record it pays out. */
+  /** USDC sent to the vault outside a deposit, which the program ignores. */
+  stray = 0;
+  /**
+   * Open contribution records. A refund closes the record it pays out, and
+   * a contributor can close theirs once the pool has paid out.
+   */
   private readonly deposits = new Map<string, number>();
 
   constructor(
@@ -51,9 +56,14 @@ export class PoolModel {
     private readonly ledger: Ledger,
   ) {}
 
-  /** USDC the vault must hold. */
+  /** USDC the vault holds for contributors or the recipient. */
   get custody(): number {
     return this.contributed - this.refunded - this.paidOut;
+  }
+
+  /** Everything in the vault: what it owes, and what strayed into it. */
+  get vaultBalance(): number {
+    return this.custody + this.stray;
   }
 
   /** When a full pool stops being the recipient's alone to close. */
@@ -65,7 +75,7 @@ export class PoolModel {
     return this.target - this.contributed;
   }
 
-  /** Whether the vault account must still exist. It closes once emptied. */
+  /** Whether the vault account must still exist. It closes once it owes nothing. */
   get vaultOpen(): boolean {
     if (this.status === "cancelled") return false;
     return (
@@ -99,6 +109,7 @@ export class PoolModel {
     this.status = "settled";
     this.paidOut = this.contributed;
     this.ledger.move(this.recipient, this.paidOut);
+    this.stray = 0;
     return null;
   }
 
@@ -126,7 +137,23 @@ export class PoolModel {
     this.deposits.delete(recordOwner);
     this.refunded += deposit;
     this.ledger.move(recordOwner, deposit);
+    if (this.custody === 0) this.stray = 0;
     return null;
+  }
+
+  /** `signer` asks for the rent of the record `recordOwner` holds. */
+  closeRecord(recordOwner: string, signer: string): Expected {
+    if (!this.deposits.has(recordOwner)) return NO_RECORD;
+    if (signer !== recordOwner) return "ContributorMismatch";
+    if (this.status !== "settled") return "PoolNotSettled";
+
+    this.deposits.delete(recordOwner);
+    return null;
+  }
+
+  /** Someone sends USDC straight to the vault. Closing the vault burns it. */
+  receiveStray(amount: number): void {
+    this.stray += amount;
   }
 
   cancel(signer: string): Expected {
@@ -135,6 +162,7 @@ export class PoolModel {
     if (this.contributed > 0) return "PoolHasContributions";
 
     this.status = "cancelled";
+    this.stray = 0;
     return null;
   }
 }

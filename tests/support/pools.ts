@@ -161,6 +161,7 @@ export function settlePool(
       organizer: rentReceiver,
       pool: pool.address,
       poolVault: pool.vault,
+      usdcMint: USDC_MINT,
       recipientUsdc: signer.usdcAccount,
       tokenProgram: TOKEN_PROGRAM_ID,
     })
@@ -212,6 +213,7 @@ export function refundOf(
       organizer: rentReceiver,
       pool: pool.address,
       poolVault: pool.vault,
+      usdcMint: USDC_MINT,
       contributionRecord: record,
       contributorUsdc: payInto,
       tokenProgram: TOKEN_PROGRAM_ID,
@@ -239,7 +241,28 @@ export function cancelPool(
       organizer: signer.publicKey,
       pool: pool.address,
       poolVault: pool.vault,
+      usdcMint: USDC_MINT,
       tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .signers([signer.keypair])
+    .rpc();
+}
+
+/**
+ * Sends `close_record` signed by `signer` for the contribution record of
+ * `recordOwner`, which defaults to the signer's own.
+ */
+export function closeRecord(
+  pool: PoolFixture,
+  signer: Actor,
+  recordOwner: PublicKey = signer.publicKey,
+): Promise<string> {
+  return program.methods
+    .closeRecord()
+    .accountsStrict({
+      contributor: signer.publicKey,
+      pool: pool.address,
+      contributionRecord: findContributionRecord(pool.address, recordOwner),
     })
     .signers([signer.keypair])
     .rpc();

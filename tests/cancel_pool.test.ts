@@ -17,7 +17,12 @@ import {
   settlePool,
   statusOf,
 } from "./support/pools";
-import { createActor, sendStrayUsdc, usdc } from "./support/tokens";
+import {
+  createActor,
+  sendStrayUsdc,
+  tokenBalance,
+  usdc,
+} from "./support/tokens";
 
 describe("UC-08 cancel_pool", () => {
   it("REQ-37: refuses cancellation by a wallet that is not the organizer", async () => {
@@ -66,14 +71,20 @@ describe("UC-08 cancel_pool", () => {
     expect(await accountExists(pool.vault)).to.equal(false);
   });
 
-  it("REQ-38: cancels a pool whose vault holds USDC sent outside a deposit, leaving the vault open", async () => {
+  it("REQ-42: burns USDC sent to the vault outside a deposit and closes it", async () => {
     const pool = await openPool();
     await sendStrayUsdc(pool.vault, usdc(1));
+    const vaultDeposit = await connection.getBalance(pool.vault);
+    const before = await connection.getBalance(pool.organizer.publicKey);
 
     await cancelPool(pool);
 
     expect(statusOf(await fetchPool(pool))).to.equal("cancelled");
-    expect(await accountExists(pool.vault)).to.equal(true);
+    expect(await accountExists(pool.vault)).to.equal(false);
+    expect(await tokenBalance(pool.organizer.usdcAccount)).to.equal(0);
+    expect(await connection.getBalance(pool.organizer.publicKey)).to.equal(
+      before + vaultDeposit,
+    );
   });
 
   it("REQ-39: refuses to cancel a pool that holds contributions", async () => {

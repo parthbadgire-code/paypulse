@@ -292,16 +292,25 @@ describe("UC-06 claim_refund", () => {
     expect(await tokenBalance(pool.vault)).to.equal(usdc(100));
   });
 
-  it("REQ-36: pays the last refund and leaves the vault open when it holds USDC sent outside a deposit", async () => {
-    const { pool, contributors } = await openPoolWithDeposits([usdc(100)]);
-    const [alice] = contributors;
+  it("REQ-42: keeps USDC sent outside a deposit out of every refund and burns it with the last one", async () => {
+    const { pool, contributors } = await openPoolWithDeposits([
+      usdc(100),
+      usdc(50),
+    ]);
+    const [alice, bob] = contributors;
     await sendStrayUsdc(pool.vault, usdc(2));
     await expireAtDeadline(pool);
 
     await claimRefund(pool, alice.publicKey);
 
     expect(await tokenBalance(alice.usdcAccount)).to.equal(usdc(100));
-    expect(await tokenBalance(pool.vault)).to.equal(usdc(2));
+    expect(await tokenBalance(pool.vault)).to.equal(usdc(52));
+
+    await claimRefund(pool, bob.publicKey);
+
+    expect(await tokenBalance(bob.usdcAccount)).to.equal(usdc(50));
+    expect(await tokenBalance(pool.organizer.usdcAccount)).to.equal(0);
+    expect(await accountExists(pool.vault)).to.equal(false);
   });
 
   it("REQ-36: refunds an organizer who also paid in, closing the vault in the same step", async () => {

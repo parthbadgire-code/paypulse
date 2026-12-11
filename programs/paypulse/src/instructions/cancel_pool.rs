@@ -1,8 +1,8 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::Token;
+use anchor_spl::token::{Mint, Token};
 
 use crate::constants::{POOL_SEED, VAULT_SEED};
-use crate::custody::close_vault_if_empty;
+use crate::custody::close_vault;
 use crate::errors::PayPulseError;
 use crate::events::PoolCancelled;
 use crate::state::{Pool, PoolStatus};
@@ -28,6 +28,11 @@ pub struct CancelPool<'info> {
     )]
     pub pool_vault: UncheckedAccount<'info>,
 
+    // Writable because closing the vault burns anything sent to it outside a
+    // deposit.
+    #[account(mut, address = pool.usdc_mint)]
+    pub usdc_mint: Account<'info, Mint>,
+
     pub token_program: Program<'info, Token>,
 }
 
@@ -50,9 +55,10 @@ impl CancelPool<'_> {
             PayPulseError::PoolHasContributions
         );
 
-        close_vault_if_empty(
+        close_vault(
             &self.pool,
             &self.pool_vault,
+            &self.usdc_mint,
             &self.organizer,
             &self.token_program,
         )?;

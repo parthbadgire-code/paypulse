@@ -107,14 +107,20 @@ describe("UC-04 settle_pool", () => {
     );
   });
 
-  it("REQ-36: pays the target and leaves the vault open when it holds USDC sent outside a deposit", async () => {
+  it("REQ-42: pays only the target and burns USDC sent to the vault outside a deposit", async () => {
     const { pool } = await openPoolWithDeposits([usdc(500)]);
     await sendStrayUsdc(pool.vault, usdc(3));
+    const vaultDeposit = await connection.getBalance(pool.vault);
+    const before = await connection.getBalance(pool.organizer.publicKey);
 
     await settlePool(pool);
 
     expect(await tokenBalance(pool.recipient.usdcAccount)).to.equal(usdc(500));
-    expect(await tokenBalance(pool.vault)).to.equal(usdc(3));
+    expect(await tokenBalance(pool.organizer.usdcAccount)).to.equal(0);
+    expect(await accountExists(pool.vault)).to.equal(false);
+    expect(await connection.getBalance(pool.organizer.publicKey)).to.equal(
+      before + vaultDeposit,
+    );
   });
 
   it("REQ-36: refuses to send the vault's deposit to a wallet other than the organizer", async () => {

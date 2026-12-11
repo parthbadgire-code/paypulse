@@ -1,8 +1,8 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{Token, TokenAccount};
+use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::constants::{CONTRIBUTION_SEED, POOL_SEED, VAULT_SEED};
-use crate::custody::{close_vault_if_empty, pay_from_vault};
+use crate::custody::{close_vault, pay_from_vault};
 use crate::errors::PayPulseError;
 use crate::events::RefundClaimed;
 use crate::state::{ContributionRecord, Pool, PoolStatus};
@@ -35,6 +35,11 @@ pub struct ClaimRefund<'info> {
         bump = pool.vault_bump
     )]
     pub pool_vault: UncheckedAccount<'info>,
+
+    // Writable because closing the vault burns anything sent to it outside a
+    // deposit.
+    #[account(mut, address = pool.usdc_mint)]
+    pub usdc_mint: Account<'info, Mint>,
 
     // Seeded from the stored contributor, so passing one wallet's record with
     // another wallet as the destination is refused with `ContributorMismatch`.
@@ -81,18 +86,22 @@ impl ClaimRefund<'_> {
             &self.token_program,
             amount,
         )?;
-        close_vault_if_empty(
-            &self.pool,
-            &self.pool_vault,
-            &self.organizer,
-            &self.token_program,
-        )?;
-
         self.pool.total_refunded = self
             .pool
             .total_refunded
             .checked_add(amount)
             .ok_or(PayPulseError::MathOverflow)?;
+
+        // The last refund leaves nothing owed, so the vault can go.
+        if self.pool.total_refunded == self.pool.total_contributed {
+            close_vault(
+                &self.pool,
+                &self.pool_vault,
+                &self.usdc_mint,
+                &self.organizer,
+                &self.token_program,
+            )?;
+        }
 
         emit!(RefundClaimed {
             pool: self.pool.key(),

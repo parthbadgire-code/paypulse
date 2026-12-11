@@ -73,6 +73,7 @@ Nothing happens automatically: each state change is an explicit transaction.
 | UC-05 | Expire an unsuccessful pool | Any signer | The pool becomes expired. |
 | UC-06 | Refund a contribution | Any signer | The contributor's recorded deposit moves back to them; the record is closed. |
 | UC-08 | Cancel an unused pool | Organizer | The pool is marked cancelled for good and its vault is closed. |
+| UC-09 | Reclaim a record's rent | Contributor | The contributor's record in a paid-out pool is closed and its rent returns to them. |
 
 UC-02 (view a pool) and UC-07 (view contribution history) change no on-chain
 state. They are served off chain from account reads and the program's events.
@@ -163,12 +164,12 @@ erDiagram
 | Account | Seeds | Created by | Purpose |
 |---|---|---|---|
 | `Pool` | `["pool", organizer, pool_id (u64 LE)]` | `create_pool` | Configuration, totals and status of one pool. |
-| Pool vault | `["vault", pool]` | `create_pool` | SPL token account holding the pool's USDC. Its authority is the `Pool` PDA. Closed once it has been emptied. |
-| `ContributionRecord` | `["contribution", pool, contributor]` | `contribute` (first deposit) | What one wallet has deposited into one pool. Closed when that deposit is refunded. |
+| Pool vault | `["vault", pool]` | `create_pool` | SPL token account holding the pool's USDC. Its authority is the `Pool` PDA. Closed once the pool owes nothing. |
+| `ContributionRecord` | `["contribution", pool, contributor]` | `contribute` (first deposit) | What one wallet has deposited into one pool. Closed when that deposit is refunded, or by its contributor after a payout. |
 
 Accounts cost rent, and where an account is closed its rent goes back to
 whoever paid it: a record's to its contributor when it is refunded, a vault's
-to the organizer when it is emptied or the pool is cancelled. The `Pool`
+to the organizer when the pool owes nothing more or is cancelled. The `Pool`
 account is never closed. It is the record of what happened, and keeping it
 means its address can never be reused for a pool with other terms.
 
@@ -186,6 +187,7 @@ stateDiagram-v2
     Funding --> Expired : expire_pool (deadline reached, total below target)
     Funding --> Expired : expire_pool (full, 7 days past the deadline)
     Expired --> Expired : claim_refund
+    Settled --> Settled : close_record
     Funding --> Cancelled : cancel_pool (nothing contributed)
     Expired --> Cancelled : cancel_pool (nothing contributed)
     Settled --> [*]
@@ -258,12 +260,13 @@ read from the cluster clock.
 | IX-04 | `expire_pool()` | Any signer | Mark a pool expired once its deadline allows it. |
 | IX-05 | `claim_refund()` | Any signer | Return a contributor's deposit from an expired pool. |
 | IX-06 | `cancel_pool()` | Organizer | Withdraw a pool nobody has paid into. |
+| IX-07 | `close_record()` | Contributor | Reclaim the rent of a record in a paid-out pool. |
 
 Checks are listed in the order the program runs them, so the first one that
 fails decides the error.
 
 Every instruction that names the vault takes it as an unchecked account pinned
-by its seeds. The vault stops existing once it is emptied, and a typed token
+by its seeds. The vault stops existing once the pool owes nothing, and a typed token
 account would then fail to load before the instruction could say why it
 refuses.
 
@@ -321,6 +324,7 @@ stored in any account.
 | `organizer` | writable | Must be `pool.organizer`. Receives the vault's rent. |
 | `pool` | PDA, writable | |
 | `pool_vault` | PDA, writable | |
+| `usdc_mint` | SPL mint, writable | Must be `pool.usdc_mint`. Writable for the burn described below. |
 | `recipient_usdc` | token account, writable | Must hold `pool.usdc_mint` and belong to `recipient`. |
 | `token_program` | program | |
 
@@ -331,9 +335,16 @@ stored in any account.
 | `total_contributed == target_amount` | `TargetNotReached` |
 
 Effect: the whole `total_contributed` moves from the vault to `recipient_usdc`,
-the emptied vault is closed and the pool becomes `Settled`. Emits
-`PoolSettled`. There is no deadline check: a fully funded pool can be settled
-at any time, as long as nobody has expired it.
+the vault is closed and the pool becomes `Settled`. Emits `PoolSettled`. There
+is no deadline check: a fully funded pool can be settled at any time, as long
+as nobody has expired it.
+
+**Closing a vault.** A vault is closed as soon as its pool owes nothing: here,
+after the last refund (IX-05) and on cancellation (IX-06). Anything it still
+holds at that point was sent to it outside `contribute`. The program burns
+it, then closes the vault and returns its rent to the organizer. It is not
+paid to anyone, because a pool must never hand out money that no contributor
+deposited, least of all to the organizer.
 
 #### IX-04 `expire_pool()`
 
@@ -359,6 +370,7 @@ Effect: the pool becomes `Expired`. No tokens move. Emits `PoolExpired`.
 | `organizer` | writable | Must be `pool.organizer`. Receives the vault's rent after the last refund. |
 | `pool` | PDA, writable | |
 | `pool_vault` | PDA, writable | |
+| `usdc_mint` | SPL mint, writable | Must be `pool.usdc_mint`. |
 | `contribution_record` | PDA, closed | `["contribution", pool, record.contributor]` |
 | `contributor_usdc` | token account, writable | Any account that holds `pool.usdc_mint` and belongs to `contributor`. |
 | `token_program` | program | |
@@ -374,8 +386,8 @@ Effect: the pool becomes `Expired`. No tokens move. Emits `PoolExpired`.
 
 Effect: the record's full `amount` moves from the vault to `contributor_usdc`,
 `pool.total_refunded` grows by that amount, and the record is closed. Closing
-it is what makes a second refund impossible. If the vault is now empty it is
-closed too. Emits `RefundClaimed`.
+it is what makes a second refund impossible. If every deposit has now been
+refunded, the vault is closed too. Emits `RefundClaimed`.
 
 The sender cannot send the money to anyone but the contributor: the token
 account must belong to the wallet stored on the record when the deposit was
@@ -392,6 +404,7 @@ which is what the app does.
 | `organizer` | signer, writable | Must be `pool.organizer`. Receives the vault's rent. |
 | `pool` | PDA, writable | |
 | `pool_vault` | PDA, writable | |
+| `usdc_mint` | SPL mint, writable | Must be `pool.usdc_mint`. |
 | `token_program` | program | |
 
 | Check | Error |
@@ -408,6 +421,28 @@ The pool account stays. Its address comes from the organizer and the pool id
 alone, so if cancelling closed it, the organizer could open a pool with a
 different recipient, target or deadline at an address the group had already
 checked. Kept, the address is spent: creating a pool with the same id fails.
+
+#### IX-07 `close_record()`
+
+| Account | Type | Notes |
+|---|---|---|
+| `contributor` | signer, writable | Must be `contribution_record.contributor`. Receives the record's rent. |
+| `pool` | PDA | |
+| `contribution_record` | PDA, closed | `["contribution", pool, record.contributor]` |
+
+| Check | Error |
+|---|---|
+| The record exists | `AccountNotInitialized` (Anchor) |
+| Signer is `contribution_record.contributor` | `ContributorMismatch` |
+| Pool is `Settled` | `PoolNotSettled` |
+
+Effect: the record is closed and its rent returns to the contributor. No USDC
+moves and the pool does not change.
+
+Only the contributor can do this, unlike a refund. The record is their
+on-chain proof of having paid into the pool, and the only cost of keeping it
+is theirs. In an expired pool the record is what a refund pays out, so it
+closes with the refund and not before.
 
 ### 4.2 Account data
 
@@ -472,6 +507,7 @@ checked. Kept, the address is spent: creating a pool with the same id fails.
 | 6018 | `UnauthorizedOrganizer` | A wallet other than the organizer tries to cancel. |
 | 6019 | `PoolHasContributions` | Cancellation is attempted on a pool that has received a deposit. |
 | 6020 | `PoolAlreadyCancelled` | Cancellation is attempted on a cancelled pool. |
+| 6021 | `PoolNotSettled` | A contributor tries to close their record before the pool has paid out. |
 
 Some refusals come from Anchor or another program rather than from this list:
 
@@ -506,7 +542,7 @@ Some refusals come from Anchor or another program rather than from this list:
 | SPL Token (`TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`) | IX-01 | Initializing the vault token account. |
 | | IX-02 | Transfer into the vault, signed by the contributor. |
 | | IX-03, IX-05 | Transfer out of the vault, signed by the pool PDA. |
-| | IX-03, IX-05, IX-06 | Closing the emptied vault, signed by the pool PDA. |
+| | IX-03, IX-05, IX-06 | Burning stray tokens and closing the vault, signed by the pool PDA. |
 | System Program | IX-01, IX-02 | Creating the pool, the vault and contribution records. |
 
 ---
@@ -543,7 +579,7 @@ named after the requirement it checks.
 | REQ-22 | Behaviour | A refund closes the contribution record and returns its rent to the contributor. | IX-05 | `claim_refund.test.ts` |
 | REQ-23 | Refusal | A refund from a pool that is not expired is refused. | IX-05 | `claim_refund.test.ts` |
 | REQ-24 | Refusal | A refund is refused if it was already paid or nothing was recorded. | IX-05 | `claim_refund.test.ts` |
-| REQ-25 | Rule | Pool custody always equals recorded contributions minus settled and refunded payouts. | IX-01, 02, 03, 05 | `invariants.test.ts` |
+| REQ-25 | Rule | Pool custody always equals recorded contributions minus settled and refunded payouts, whatever else is sent to the vault. | IX-01, 02, 03, 05 | `invariants.test.ts` |
 | REQ-26 | Rule | A pool never enters both the settled and the expired state, and leaves neither, except that an expired pool nobody paid into can be cancelled. | IX-03, 04, 06 | `invariants.test.ts` |
 | REQ-27 | Rule | An organizer can never withdraw or redirect pooled funds, unless they are also the recipient of a settled pool or a contributor being refunded. | IX-03, 05, 06 | `invariants.test.ts` |
 | REQ-28 | Refusal | A pool without a title, or with a title of only whitespace, is refused. | IX-01 | `create_pool.test.ts` |
@@ -554,12 +590,15 @@ named after the requirement it checks.
 | REQ-33 | Refusal | A deposit with a note longer than 80 bytes is refused. | IX-02 | `contribute.test.ts` |
 | REQ-34 | Behaviour | A fully funded pool that is still uncollected 7 days after its deadline can be moved to the expired state by anyone. | IX-04 | `expire_pool.test.ts` |
 | REQ-35 | Behaviour | Anyone can send a contributor's refund, several in one transaction, and can first recreate a USDC account the contributor closed. | IX-05 | `claim_refund.test.ts` |
-| REQ-36 | Behaviour | A vault emptied by settlement or by the last refund is closed and its rent returns to the organizer. | IX-03, 05 | `settle_pool.test.ts`, `claim_refund.test.ts` |
+| REQ-36 | Behaviour | A vault is closed and its rent returns to the organizer once the pool owes nothing: at settlement and at the last refund. | IX-03, 05 | `settle_pool.test.ts`, `claim_refund.test.ts` |
 | REQ-37 | Access | Only the organizer can cancel a pool. | IX-06 | `cancel_pool.test.ts` |
 | REQ-38 | Behaviour | Cancelling a pool that never received a contribution marks it cancelled, closes its vault and returns the vault's rent to the organizer. | IX-06 | `cancel_pool.test.ts` |
 | REQ-39 | Refusal | Cancelling a pool that has received a contribution is refused, whatever its state. | IX-06 | `cancel_pool.test.ts` |
 | REQ-40 | Rule | A cancelled pool is final: it accepts no deposit, settlement, expiration or second cancellation, and its address cannot be reopened with other terms. | IX-01, 02, 03, 04, 06 | `cancel_pool.test.ts` |
 | REQ-41 | Access | A refund can be paid into any USDC account owned by the contributor, and into no account owned by anyone else. | IX-05 | `claim_refund.test.ts` |
+| REQ-42 | Rule | USDC sent to a vault outside a deposit is never paid to anyone. It is burned when the vault closes and does not stop it closing. | IX-03, 05, 06 | `settle_pool.test.ts`, `claim_refund.test.ts`, `cancel_pool.test.ts`, `invariants.test.ts` |
+| REQ-43 | Behaviour | A contributor can close their record in a paid-out pool and get its rent back. No USDC moves. | IX-07 | `close_record.test.ts` |
+| REQ-44 | Refusal | Closing a record is refused for anyone but its contributor, and in any pool that has not paid out. | IX-07 | `close_record.test.ts` |
 
 ### How the rules are tested
 
@@ -568,7 +607,8 @@ with random sequences rather than fixed scenarios. `invariants.test.ts` sends
 200 valid and invalid actions from the organizer, the recipient and three
 contributors at up to twelve pools, moving the clock across their deadlines
 and grace periods. The actions include refunds sent by the wrong wallet or
-aimed at the wrong wallet, and cancellations by everyone.
+aimed at the wrong wallet, cancellations by everyone, records closed by
+wallets that do not own them, and USDC sent straight to vaults.
 A reference model written from this specification predicts whether each action
 must be accepted or which error it must return. After every action the test
 compares vault balances, pool states and wallet balances with the model, and
@@ -584,7 +624,8 @@ This is randomized model-based testing, not coverage-guided fuzzing.
 ### Guarantees
 
 - **Conservation of funds.** A vault holds exactly what was contributed, minus
-  what was refunded, minus what was settled.
+  what was refunded, minus what was settled. Anything else sent to it is
+  never paid out and is burned when the vault closes.
 - **One-way lifecycle.** A pool leaves `Funding` once, for `Settled`,
   `Expired` or `Cancelled`, and never returns. A pool can be cancelled only
   while it has never held a contribution.
@@ -592,8 +633,9 @@ This is randomized model-based testing, not coverage-guided fuzzing.
   be changed, and its address cannot be reused. Not even cancelling frees it,
   so a link that was checked once always leads to the same terms.
 - **No organizer authority.** No instruction lets the organizer move, redirect
-  or unlock funds. There is no admin key and no pause switch. Cancelling works
-  only on a pool with nothing in it.
+  or unlock funds. The program has no admin instruction and no pause switch.
+  Cancelling works only on a pool with nothing in it. The program's upgrade
+  authority is a separate matter; see the known limitations.
 - **USDC only.** A pool can only be opened in the USDC mint the program was
   built for, and every user token account is checked against it, so a
   look-alike token cannot be passed off as USDC.
@@ -615,7 +657,9 @@ This is randomized model-based testing, not coverage-guided fuzzing.
 | No admin or emergency override. | An override key would be a custodian, which is what the protocol exists to remove. |
 | Deposits cannot exceed the remaining amount. | The vault then holds exactly the target at settlement, with nothing left over. |
 | Deposits are at least 1 USDC, except the one that completes the pool. | A pool cannot be filled in dust, and no remainder is ever too small to pay. |
-| Refunded records and emptied vaults are closed; the pool account is kept. | That rent returns to whoever paid it, while the pool's terms and totals stay readable. |
+| Refunded records and finished vaults are closed; the pool account is kept. | That rent returns to whoever paid it, while the pool's terms and totals stay readable. |
+| Stray tokens in a vault are burned, not paid out. | They belong to nobody the program knows. Burning lets the vault close, so nobody can strand the organizer's rent for a fraction of a cent, and no pool ever pays out more than was deposited. |
+| A record in a paid-out pool is closed only by its contributor. | It costs them a little rent to keep, and it is their proof of having paid in. Nobody else should be able to remove it. |
 | A note is published in an event, not stored in an account. | It costs no rent and cannot affect the pool's state. |
 | Expiration is a transaction, not a timer. | Solana has no scheduled execution, so someone must sign. Anyone may. |
 
@@ -624,14 +668,18 @@ This is randomized model-based testing, not coverage-guided fuzzing.
 - **An absent recipient delays refunds.** A full pool that is never collected
   can only be refunded 7 days after its deadline. The recipient cannot be
   changed after the pool is created.
-- **Direct transfers are not tracked.** Tokens sent straight to a vault,
-  outside `contribute`, are not recorded and cannot be withdrawn. They also
-  keep the vault open, so the organizer does not get its rent back. Anyone can
-  do this to a pool for a fraction of a cent; it costs the organizer about
-  0.002 SOL and nothing else.
-- **Some rent is not returned.** The pool account is never closed, and the
-  contribution records of a settled pool stay open, so that rent (about
-  0.0024 SOL per pool and 0.0015 SOL per contributor) is spent.
+- **Direct transfers are lost.** Tokens sent straight to a vault, outside
+  `contribute`, are not recorded, cannot be withdrawn, and are burned when the
+  vault closes.
+- **The pool's own rent is not returned.** The pool account is never closed,
+  so about 0.0024 SOL per pool is spent. A contributor's record in a paid-out
+  pool keeps its rent (about 0.0015 SOL) until they close it themselves.
+- **The program can be upgraded.** Whoever holds the program's upgrade
+  authority can replace its code, and with it every rule above. On devnet
+  that is the team's deploy key. Before the program holds real money the
+  authority has to be revoked or moved to a multisig.
+- **Not audited.** The program has automated tests and reviews but no
+  independent security audit. It is for devnet.
 - **A refund needs somewhere to go.** If a contributor has no USDC account,
   whoever sends the refund pays about 0.002 SOL to create one, and the
   contributor could later close it and keep that SOL. If Circle freezes every
@@ -677,7 +725,7 @@ paypulse/
 ├── programs/paypulse/src/
 │   ├── lib.rs                  # Entrypoint & instruction dispatch
 │   ├── constants.rs            # PDA seeds, the USDC mint and limits
-│   ├── custody.rs              # Paying out of a vault and closing it
+│   ├── custody.rs              # Paying out of a vault, burning strays and closing it
 │   ├── errors.rs               # Custom error codes
 │   ├── events.rs               # Events emitted on every state change
 │   ├── state/
@@ -689,15 +737,17 @@ paypulse/
 │       ├── settle_pool.rs      # IX-03: Pay the full pool to the recipient
 │       ├── expire_pool.rs      # IX-04: Mark a pool expired
 │       ├── claim_refund.rs     # IX-05: Refund a contributor's deposit
-│       └── cancel_pool.rs      # IX-06: Withdraw a pool nobody paid into
+│       ├── cancel_pool.rs      # IX-06: Withdraw a pool nobody paid into
+│       └── close_record.rs     # IX-07: Reclaim a record's rent after a payout
 ├── tests/
 │   ├── create_pool.test.ts     # REQ-01..03, 28..30
 │   ├── contribute.test.ts      # REQ-04..10, 31..33
-│   ├── settle_pool.test.ts     # REQ-11..15, 36
+│   ├── settle_pool.test.ts     # REQ-11..15, 36, 42
 │   ├── expire_pool.test.ts     # REQ-16..19, 34
-│   ├── claim_refund.test.ts    # REQ-20..24, 34..36, 41
-│   ├── cancel_pool.test.ts     # REQ-37..40
-│   ├── invariants.test.ts      # REQ-25..27, randomized against a reference model
+│   ├── claim_refund.test.ts    # REQ-20..24, 34..36, 41, 42
+│   ├── cancel_pool.test.ts     # REQ-37..40, 42
+│   ├── close_record.test.ts    # REQ-43, 44
+│   ├── invariants.test.ts      # REQ-25..27, 42, randomized against a reference model
 │   └── support/                # Clock travel, USDC funding, pool helpers, model
 ├── app/                        # Next.js 15 frontend (React 19, Tailwind 4, shadcn/ui)
 │   └── src/

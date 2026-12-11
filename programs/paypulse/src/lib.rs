@@ -60,4 +60,10 @@ pub mod paypulse {
     pub fn cancel_pool(ctx: Context<CancelPool>) -> Result<()> {
         ctx.accounts.cancel_pool()
     }
+
+    /// IX-07: let a contributor reclaim their record's rent after the pool
+    /// has paid out.
+    pub fn close_record(ctx: Context<CloseRecord>) -> Result<()> {
+        ctx.accounts.close_record()
+    }
 }

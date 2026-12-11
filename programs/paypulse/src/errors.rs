@@ -64,4 +64,7 @@ pub enum PayPulseError {
 
     #[msg("This pool has already been cancelled.")]
     PoolAlreadyCancelled,
+
+    #[msg("A contribution record can only be closed after its pool has paid out.")]
+    PoolNotSettled,
 }

@@ -8,6 +8,7 @@ import { Expected, Ledger, MIN_CONTRIBUTION, PoolModel } from "./support/model";
 import {
   cancelPool,
   claimRefund,
+  closeRecord,
   contribute,
   expirePool,
   openPool,
@@ -17,7 +18,7 @@ import {
   statusOf,
 } from "./support/pools";
 import { Random } from "./support/random";
-import { Actor, createActors, usdc } from "./support/tokens";
+import { Actor, createActors, sendStrayUsdc, usdc } from "./support/tokens";
 
 const SEED = Number(process.env.FUZZ_SEED ?? Date.now() % 2 ** 32);
 const STEPS = Number(process.env.FUZZ_STEPS ?? 200);
@@ -58,6 +59,8 @@ type Action =
       payTo: Wallet;
     }
   | { kind: "cancel"; pool: Pool; signer: Wallet }
+  | { kind: "closeRecord"; pool: Pool; signer: Wallet; recordOwner: Wallet }
+  | { kind: "stray"; pool: Pool; amount: number }
   | { kind: "travel"; to: number };
 
 const address = (wallet: Wallet) => wallet.actor.publicKey.toBase58();
@@ -76,6 +79,10 @@ function describeAction(action: Action): string {
       return `${action.caller.label} sends the refund of ${action.recordOwner.label} from ${action.pool.label} to ${action.payTo.label}`;
     case "cancel":
       return `${action.signer.label} cancels ${action.pool.label}`;
+    case "closeRecord":
+      return `${action.signer.label} closes the record of ${action.recordOwner.label} in ${action.pool.label}`;
+    case "stray":
+      return `${action.amount} is sent straight to the vault of ${action.pool.label}`;
     case "travel":
       return `clock moves to ${action.to}`;
   }
@@ -195,6 +202,8 @@ describe("Invariants under random action sequences", () => {
       [timeSafe.length > 0 ? 12 : 0, "expire"],
       [18, "refund"],
       [6, "cancel"],
+      [8, "closeRecord"],
+      [pools.some(({ model }) => model.vaultOpen) ? 5 : 0, "stray"],
       [
         upcomingDeadlines.length + upcomingGraceEnds.length > 0 ? 3 : 0,
         "travel",
@@ -267,6 +276,22 @@ describe("Invariants under random action sequences", () => {
             [2, recipient],
             [2, random.pick(contributors)],
           ]),
+        };
+      case "closeRecord": {
+        const signer = random.pick(wallets);
+        return {
+          kind,
+          pool: aimAt(inStatus("settled"), pools),
+          signer,
+          // Usually their own, sometimes somebody else's.
+          recordOwner: random.chance(0.7) ? signer : random.pick(contributors),
+        };
+      }
+      case "stray":
+        return {
+          kind,
+          pool: random.pick(pools.filter(({ model }) => model.vaultOpen)),
+          amount: random.int(1, usdc(2)),
         };
     }
   }
@@ -349,6 +374,23 @@ describe("Invariants under random action sequences", () => {
           cancelPool(action.pool.fixture, action.signer.actor),
           action.signer,
         );
+      case "closeRecord":
+        return checkOutcome(
+          action.pool.model.closeRecord(
+            address(action.recordOwner),
+            address(action.signer),
+          ),
+          closeRecord(
+            action.pool.fixture,
+            action.signer.actor,
+            action.recordOwner.actor.publicKey,
+          ),
+          action.signer,
+        );
+      case "stray":
+        await sendStrayUsdc(action.pool.fixture.vault, action.amount);
+        action.pool.model.receiveStray(action.amount);
+        return;
     }
   }
 
@@ -382,7 +424,8 @@ describe("Invariants under random action sequences", () => {
     };
 
     pools.forEach(({ label, model }, index) => {
-      // REQ-36, REQ-38: a vault exists only while it can still hold money.
+      // REQ-36, REQ-38, REQ-42: a vault exists only while the pool can
+      // still owe money, whatever else was sent to it.
       expect(
         accounts[index * 2 + 1] !== null,
         `${label} vault exists`,
@@ -392,16 +435,18 @@ describe("Invariants under random action sequences", () => {
         accounts[index * 2]!.data,
       );
       const status = statusOf(pool);
-      const custody = tokenAmount(index * 2 + 1);
+      const held = tokenAmount(index * 2 + 1);
 
-      // REQ-25: custody equals recorded contributions minus payouts.
+      // REQ-25: custody equals recorded contributions minus payouts. The
+      // vault holds that, plus whatever was sent to it outside a deposit.
       const contributed = pool.totalContributed.toNumber();
       const refunded = pool.totalRefunded.toNumber();
       const settled = status === "settled" ? contributed : 0;
-      expect(custody, `${label} custody vs on-chain records`).to.equal(
-        contributed - refunded - settled,
-      );
-      expect(custody, `${label} custody vs model`).to.equal(model.custody);
+      expect(
+        held - model.stray,
+        `${label} custody vs on-chain records`,
+      ).to.equal(contributed - refunded - settled);
+      expect(held, `${label} vault vs model`).to.equal(model.vaultBalance);
       expect(contributed, `${label} total contributed`).to.equal(
         model.contributed,
       );
