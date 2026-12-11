@@ -1,4 +1,3 @@
-import { PublicKey } from "@solana/web3.js";
 import { expect } from "chai";
 import { travelTo } from "./support/clock";
 import { expectError } from "./support/expect";
@@ -9,23 +8,12 @@ import {
   settlePool,
   statusOf,
 } from "./support/pools";
-import {
-  createActor,
-  createUsdcMint,
-  tokenBalance,
-  usdc,
-} from "./support/tokens";
+import { createActor, tokenBalance, usdc } from "./support/tokens";
 
 describe("UC-04 settle_pool", () => {
-  let mint: PublicKey;
-
-  before(async () => {
-    mint = await createUsdcMint();
-  });
-
   it("REQ-11: refuses settlement by a wallet that is not the recipient", async () => {
-    const { pool } = await openPoolWithDeposits(mint, [usdc(500)]);
-    const stranger = await createActor(mint);
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
+    const stranger = await createActor();
 
     await expectError(settlePool(pool, stranger), "UnauthorizedRecipient");
 
@@ -34,7 +22,7 @@ describe("UC-04 settle_pool", () => {
   });
 
   it("REQ-11: refuses settlement by the organizer", async () => {
-    const { pool } = await openPoolWithDeposits(mint, [usdc(500)]);
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
 
     await expectError(
       settlePool(pool, pool.organizer),
@@ -46,7 +34,7 @@ describe("UC-04 settle_pool", () => {
   });
 
   it("REQ-12: pays the whole pool to the recipient", async () => {
-    const { pool } = await openPoolWithDeposits(mint, [usdc(200), usdc(300)]);
+    const { pool } = await openPoolWithDeposits([usdc(200), usdc(300)]);
 
     await settlePool(pool);
 
@@ -55,7 +43,7 @@ describe("UC-04 settle_pool", () => {
   });
 
   it("REQ-13: marks the pool settled", async () => {
-    const { pool } = await openPoolWithDeposits(mint, [usdc(500)]);
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
 
     await settlePool(pool);
 
@@ -63,7 +51,7 @@ describe("UC-04 settle_pool", () => {
   });
 
   it("REQ-14: refuses to settle a pool below its target", async () => {
-    const { pool } = await openPoolWithDeposits(mint, [usdc(400)]);
+    const { pool } = await openPoolWithDeposits([usdc(400)]);
 
     await expectError(settlePool(pool), "TargetNotReached");
 
@@ -72,7 +60,7 @@ describe("UC-04 settle_pool", () => {
   });
 
   it("REQ-15: refuses to settle a pool twice and moves nothing", async () => {
-    const { pool } = await openPoolWithDeposits(mint, [usdc(500)]);
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
     await settlePool(pool);
 
     await expectError(settlePool(pool), "PoolNotFunding");
@@ -82,7 +70,7 @@ describe("UC-04 settle_pool", () => {
   });
 
   it("REQ-15: refuses to settle an expired pool", async () => {
-    const { pool } = await openPoolWithDeposits(mint, [usdc(300)]);
+    const { pool } = await openPoolWithDeposits([usdc(300)]);
     await expireAtDeadline(pool);
 
     await expectError(settlePool(pool), "PoolNotFunding");
@@ -91,7 +79,7 @@ describe("UC-04 settle_pool", () => {
   });
 
   it("settles a fully funded pool even after its deadline", async () => {
-    const { pool } = await openPoolWithDeposits(mint, [usdc(500)]);
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
     await travelTo(pool.deadline);
 
     await settlePool(pool);

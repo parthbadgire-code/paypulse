@@ -8,5 +8,5 @@ anchor.setProvider(provider);
 export const connection = provider.connection;
 export const program = anchor.workspace.paypulse as Program<Paypulse>;
 
-/** The Anchor.toml wallet. It pays for test setup and is the mock USDC mint authority. */
+/** The Anchor.toml wallet. It pays for test setup. */
 export const payer = (provider.wallet as anchor.Wallet).payer;

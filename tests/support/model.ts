@@ -1,4 +1,8 @@
 import type { PoolStatus } from "./pools";
+import { usdc } from "./tokens";
+
+/** Smallest deposit accepted unless it is exactly what the pool still needs. */
+export const MIN_CONTRIBUTION = usdc(1);
 
 /** The error the program must return, or `null` when it must accept. */
 export type Expected = string | null;
@@ -60,6 +64,9 @@ export class PoolModel {
     if (this.status !== "funding") return "PoolNotFunding";
     if (now >= this.deadline) return "PoolDeadlinePassed";
     if (amount > this.remaining) return "ContributionExceedsTarget";
+    if (amount < MIN_CONTRIBUTION && amount !== this.remaining) {
+      return "ContributionBelowMinimum";
+    }
 
     const deposit = this.deposits.get(contributor) ?? {
       amount: 0,

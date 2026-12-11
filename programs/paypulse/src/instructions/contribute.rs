@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{transfer, Token, TokenAccount, Transfer};
 
-use crate::constants::{CONTRIBUTION_SEED, POOL_SEED, VAULT_SEED};
+use crate::constants::{CONTRIBUTION_SEED, MIN_CONTRIBUTION, POOL_SEED, VAULT_SEED};
 use crate::errors::PayPulseError;
 use crate::events::ContributionMade;
 use crate::state::{ContributionRecord, Pool};
@@ -55,9 +55,14 @@ impl Contribute<'_> {
             !self.pool.deadline_reached(now),
             PayPulseError::PoolDeadlinePassed
         );
+        let remaining = self.pool.remaining_amount();
         require!(
-            amount <= self.pool.remaining_amount(),
+            amount <= remaining,
             PayPulseError::ContributionExceedsTarget
+        );
+        require!(
+            amount >= MIN_CONTRIBUTION || amount == remaining,
+            PayPulseError::ContributionBelowMinimum
         );
 
         self.deposit(amount)?;

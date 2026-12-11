@@ -1,5 +1,17 @@
 use anchor_lang::prelude::*;
 
+/// The only mint a pool can be opened in: Circle's USDC on the cluster this
+/// build targets. Surfpool forks mainnet, so the default also serves localnet.
+#[cfg(not(feature = "devnet"))]
+pub const USDC_MINT: Pubkey = pubkey!("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+#[cfg(feature = "devnet")]
+pub const USDC_MINT: Pubkey = pubkey!("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
+
+/// Smallest deposit a pool accepts, in base units (1 USDC), unless the deposit
+/// is exactly the amount the pool still needs.
+#[constant]
+pub const MIN_CONTRIBUTION: u64 = 1_000_000;
+
 /// Seed prefix of a [`Pool`](crate::state::Pool) account.
 #[constant]
 pub const POOL_SEED: &[u8] = b"pool";

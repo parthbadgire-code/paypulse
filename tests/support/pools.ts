@@ -4,7 +4,7 @@ import { Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
 import { chainTime, DAY, travelTo } from "./clock";
 import { payer, program } from "./env";
 import { findContributionRecord, findPool, findVault } from "./pda";
-import { Actor, createActor, createActors, usdc } from "./tokens";
+import { Actor, createActor, createActors, usdc, USDC_MINT } from "./tokens";
 
 export type PoolStatus = "funding" | "settled" | "expired";
 
@@ -12,7 +12,6 @@ export type PoolStatus = "funding" | "settled" | "expired";
 export interface PoolFixture {
   address: PublicKey;
   vault: PublicKey;
-  mint: PublicKey;
   organizer: Actor;
   recipient: Actor;
   target: number;
@@ -22,7 +21,8 @@ export interface PoolFixture {
 export interface CreatePoolParams {
   organizer: Actor;
   recipient: PublicKey;
-  mint: PublicKey;
+  /** Defaults to USDC, the only mint the program accepts. */
+  mint?: PublicKey;
   poolId: BN;
   target: number;
   deadline: number;
@@ -57,7 +57,7 @@ export function createPool(params: CreatePoolParams): Promise<string> {
     .accountsStrict({
       organizer: params.organizer.publicKey,
       recipient: params.recipient,
-      usdcMint: params.mint,
+      usdcMint: params.mint ?? USDC_MINT,
       pool,
       poolVault: findVault(pool),
       tokenProgram: TOKEN_PROGRAM_ID,
@@ -69,11 +69,10 @@ export function createPool(params: CreatePoolParams): Promise<string> {
 
 /** Creates a pool, with a fresh organizer and recipient unless given. */
 export async function openPool(
-  mint: PublicKey,
   options: OpenPoolOptions = {},
 ): Promise<PoolFixture> {
-  const organizer = options.organizer ?? (await createActor(mint));
-  const recipient = options.recipient ?? (await createActor(mint));
+  const organizer = options.organizer ?? (await createActor());
+  const recipient = options.recipient ?? (await createActor());
   const poolId = options.poolId ?? new BN(1);
   const target = options.target ?? usdc(500);
   const deadline = options.deadline ?? (await chainTime()) + DAY;
@@ -82,7 +81,6 @@ export async function openPool(
   await createPool({
     organizer,
     recipient: recipient.publicKey,
-    mint,
     poolId,
     target,
     deadline,
@@ -93,7 +91,6 @@ export async function openPool(
   return {
     address,
     vault: findVault(address),
-    mint,
     organizer,
     recipient,
     target,
@@ -106,12 +103,11 @@ export async function openPool(
  * fresh contributor who holds exactly that amount.
  */
 export async function openPoolWithDeposits(
-  mint: PublicKey,
   deposits: number[],
   options: OpenPoolOptions = {},
 ): Promise<{ pool: PoolFixture; contributors: Actor[] }> {
-  const pool = await openPool(mint, options);
-  const contributors = await createActors(mint, deposits);
+  const pool = await openPool(options);
+  const contributors = await createActors(deposits);
 
   for (const [index, contributor] of contributors.entries()) {
     await contribute(pool, contributor, deposits[index]);

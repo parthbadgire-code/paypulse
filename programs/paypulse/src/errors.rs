@@ -49,4 +49,10 @@ pub enum PayPulseError {
 
     #[msg("Pool title is longer than 64 bytes.")]
     TitleTooLong,
+
+    #[msg("Pools can only be opened in USDC.")]
+    UnsupportedMint,
+
+    #[msg("Contribution is below the 1 USDC minimum and is not the exact remaining amount.")]
+    ContributionBelowMinimum,
 }

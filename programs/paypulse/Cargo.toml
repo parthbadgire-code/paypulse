@@ -10,6 +10,8 @@ name = "paypulse"
 
 [features]
 default = []
+# Build against Circle's devnet USDC mint instead of the mainnet one.
+devnet = []
 cpi = ["no-entrypoint"]
 no-entrypoint = []
 no-idl = []

@@ -1,11 +1,10 @@
 import { BN } from "@coral-xyz/anchor";
 import { AccountLayout } from "@solana/spl-token";
-import { PublicKey } from "@solana/web3.js";
 import { expect } from "chai";
 import { chainTime, HOUR, travelTo } from "./support/clock";
 import { connection, program } from "./support/env";
 import { expectError } from "./support/expect";
-import { Expected, Ledger, PoolModel } from "./support/model";
+import { Expected, Ledger, MIN_CONTRIBUTION, PoolModel } from "./support/model";
 import {
   claimRefund,
   contribute,
@@ -17,7 +16,7 @@ import {
   statusOf,
 } from "./support/pools";
 import { Random } from "./support/random";
-import { Actor, createActors, createUsdcMint, usdc } from "./support/tokens";
+import { Actor, createActors, usdc } from "./support/tokens";
 
 const SEED = Number(process.env.FUZZ_SEED ?? Date.now() % 2 ** 32);
 const STEPS = Number(process.env.FUZZ_STEPS ?? 200);
@@ -79,16 +78,13 @@ describe("Invariants under random action sequences", () => {
   const lastSeenStatus = new Map<string, PoolStatus>();
   const tally = { accepted: 0, refused: 0, organizerAttemptsRefused: 0 };
 
-  let mint: PublicKey;
   let organizer: Wallet;
   let recipient: Wallet;
   let contributors: Wallet[];
   let wallets: Wallet[];
 
   before(async () => {
-    mint = await createUsdcMint();
-
-    const actors = await createActors(mint, [
+    const actors = await createActors([
       0,
       0,
       CONTRIBUTOR_BALANCE,
@@ -233,6 +229,7 @@ describe("Invariants under random action sequences", () => {
       [1, 0],
       [4, remaining],
       [2, remaining + 1],
+      [2, random.int(1, MIN_CONTRIBUTION - 1)],
       [11, random.int(1, remaining)],
       [2, random.int(1, target)],
     ]);
@@ -241,7 +238,7 @@ describe("Invariants under random action sequences", () => {
   async function perform(action: Action, now: number): Promise<void> {
     switch (action.kind) {
       case "open": {
-        const fixture = await openPool(mint, {
+        const fixture = await openPool({
           organizer: organizer.actor,
           recipient: recipient.actor,
           poolId: new BN(pools.length + 1),
