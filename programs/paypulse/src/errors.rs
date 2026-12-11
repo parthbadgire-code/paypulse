@@ -29,8 +29,8 @@ pub enum PayPulseError {
     #[msg("Pool deadline has not yet arrived.")]
     DeadlineNotReached,
 
-    #[msg("Funding target was successfully reached; cannot expire pool.")]
-    TargetAlreadyReached,
+    #[msg("A fully funded pool can only be expired 7 days after its deadline.")]
+    GracePeriodNotOver,
 
     #[msg("Only the contributor can claim a refund for their own deposit.")]
     UnauthorizedContributor,
@@ -55,4 +55,7 @@ pub enum PayPulseError {
 
     #[msg("Contribution is below the 1 USDC minimum and is not the exact remaining amount.")]
     ContributionBelowMinimum,
+
+    #[msg("Contribution note is longer than 80 bytes.")]
+    NoteTooLong,
 }

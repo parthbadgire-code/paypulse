@@ -17,6 +17,8 @@ pub struct ContributionMade {
     pub pool: Pubkey,
     pub contributor: Pubkey,
     pub amount: u64,
+    /// What the contributor wrote with this deposit. May be empty.
+    pub note: String,
     /// The contributor's recorded deposit after this contribution.
     pub contributor_total: u64,
     /// The pool's recorded deposits after this contribution.

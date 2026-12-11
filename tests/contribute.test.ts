@@ -1,5 +1,6 @@
 import { expect } from "chai";
 import { travelTo } from "./support/clock";
+import { eventsOf } from "./support/events";
 import { expectError } from "./support/expect";
 import {
   contribute,
@@ -156,6 +157,51 @@ describe("UC-03 contribute", () => {
 
     const account = await fetchPool(pool);
     expect(account.totalContributed.toNumber()).to.equal(usdc(500));
+  });
+
+  it("REQ-32: publishes the contributor's note with the deposit", async () => {
+    const pool = await openPool();
+    const contributor = await createActor(usdc(100));
+
+    const signature = await contribute(
+      pool,
+      contributor,
+      usdc(100),
+      contributor.usdcAccount,
+      "For the first two nights",
+    );
+
+    const [event] = await eventsOf(signature);
+    expect(event.name).to.equal("contributionMade");
+    expect(event.data.note).to.equal("For the first two nights");
+  });
+
+  it("REQ-32: accepts a deposit without a note", async () => {
+    const pool = await openPool();
+    const contributor = await createActor(usdc(100));
+
+    const signature = await contribute(pool, contributor, usdc(100));
+
+    const [event] = await eventsOf(signature);
+    expect(event.data.note).to.equal("");
+  });
+
+  it("REQ-33: refuses a note longer than 80 bytes and moves nothing", async () => {
+    const pool = await openPool();
+    const contributor = await createActor(usdc(100));
+
+    await expectError(
+      contribute(
+        pool,
+        contributor,
+        usdc(100),
+        contributor.usdcAccount,
+        "x".repeat(81),
+      ),
+      "NoteTooLong",
+    );
+
+    expect(await tokenBalance(pool.vault)).to.equal(0);
   });
 
   it("refuses a deposit from an account of another token", async () => {

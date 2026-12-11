@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{transfer, Token, TokenAccount, Transfer};
 
-use crate::constants::{CONTRIBUTION_SEED, MIN_CONTRIBUTION, POOL_SEED, VAULT_SEED};
+use crate::constants::{CONTRIBUTION_SEED, MAX_NOTE_LEN, MIN_CONTRIBUTION, POOL_SEED, VAULT_SEED};
 use crate::errors::PayPulseError;
 use crate::events::ContributionMade;
 use crate::state::{ContributionRecord, Pool};
@@ -46,8 +46,12 @@ pub struct Contribute<'info> {
 }
 
 impl Contribute<'_> {
-    pub fn contribute(&mut self, amount: u64, bumps: &ContributeBumps) -> Result<()> {
+    pub fn contribute(&mut self, amount: u64, note: String, bumps: &ContributeBumps) -> Result<()> {
         require!(amount > 0, PayPulseError::ZeroContributionAmount);
+        require!(
+            note.len() <= MAX_NOTE_LEN as usize,
+            PayPulseError::NoteTooLong
+        );
         require!(self.pool.is_funding(), PayPulseError::PoolNotFunding);
 
         let now = Clock::get()?.unix_timestamp;
@@ -86,6 +90,7 @@ impl Contribute<'_> {
             pool: pool.key(),
             contributor: record.contributor,
             amount,
+            note,
             contributor_total: record.amount,
             pool_total: pool.total_contributed,
         });

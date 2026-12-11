@@ -26,9 +26,10 @@ impl ExpirePool<'_> {
             self.pool.deadline_reached(now),
             PayPulseError::DeadlineNotReached
         );
+        // A full pool belongs to its recipient until the grace period ends.
         require!(
-            !self.pool.is_fully_funded(),
-            PayPulseError::TargetAlreadyReached
+            !self.pool.is_fully_funded() || self.pool.grace_period_over(now),
+            PayPulseError::GracePeriodNotOver
         );
 
         self.pool.status = PoolStatus::Expired;

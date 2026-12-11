@@ -1,3 +1,4 @@
+import { GRACE_PERIOD } from "./clock";
 import type { PoolStatus } from "./pools";
 import { usdc } from "./tokens";
 
@@ -55,6 +56,11 @@ export class PoolModel {
     return this.contributed - this.refunded - this.paidOut;
   }
 
+  /** When a full pool stops being the recipient's alone to close. */
+  get graceEnd(): number {
+    return this.deadline + GRACE_PERIOD;
+  }
+
   get remaining(): number {
     return this.target - this.contributed;
   }
@@ -93,7 +99,9 @@ export class PoolModel {
   expire(now: number): Expected {
     if (this.status !== "funding") return "PoolNotFunding";
     if (now < this.deadline) return "DeadlineNotReached";
-    if (this.contributed === this.target) return "TargetAlreadyReached";
+    if (this.contributed === this.target && now < this.graceEnd) {
+      return "GracePeriodNotOver";
+    }
 
     this.status = "expired";
     return null;

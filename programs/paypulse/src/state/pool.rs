@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::constants::MAX_TITLE_LEN;
+use crate::constants::{MAX_TITLE_LEN, SETTLEMENT_GRACE_PERIOD};
 
 /// Lifecycle of a pool. `Settled` and `Expired` are terminal.
 #[derive(AnchorSerialize, AnchorDeserialize, InitSpace, Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,7 +9,8 @@ pub enum PoolStatus {
     Funding,
     /// The recipient claimed the full target.
     Settled,
-    /// The deadline arrived short of the target; contributors can reclaim deposits.
+    /// The deadline arrived short of the target, or the recipient left a full
+    /// pool uncollected past the grace period; deposits can be reclaimed.
     Expired,
 }
 
@@ -59,5 +60,10 @@ impl Pool {
 
     pub fn deadline_reached(&self, now: i64) -> bool {
         now >= self.deadline
+    }
+
+    /// Whether the recipient's exclusive time to collect a full pool has ended.
+    pub fn grace_period_over(&self, now: i64) -> bool {
+        now >= self.deadline.saturating_add(SETTLEMENT_GRACE_PERIOD)
     }
 }

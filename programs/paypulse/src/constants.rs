@@ -27,3 +27,12 @@ pub const CONTRIBUTION_SEED: &[u8] = b"contribution";
 /// Longest pool title the program stores, in UTF-8 bytes.
 #[constant]
 pub const MAX_TITLE_LEN: u32 = 64;
+
+/// Longest note a contributor can attach to a deposit, in UTF-8 bytes.
+#[constant]
+pub const MAX_NOTE_LEN: u32 = 80;
+
+/// Seconds after the deadline during which only the recipient can close a
+/// fully funded pool (7 days). After that anyone can expire it for refunds.
+#[constant]
+pub const SETTLEMENT_GRACE_PERIOD: i64 = 7 * 24 * 60 * 60;

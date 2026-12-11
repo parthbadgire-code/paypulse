@@ -32,9 +32,10 @@ pub mod paypulse {
             .create_pool(pool_id, target_amount, deadline, title, &ctx.bumps)
     }
 
-    /// IX-02: deposit USDC into a pool that is still funding.
-    pub fn contribute(ctx: Context<Contribute>, amount: u64) -> Result<()> {
-        ctx.accounts.contribute(amount, &ctx.bumps)
+    /// IX-02: deposit USDC into a pool that is still funding, with an
+    /// optional note that is published in the event.
+    pub fn contribute(ctx: Context<Contribute>, amount: u64, note: String) -> Result<()> {
+        ctx.accounts.contribute(amount, note, &ctx.bumps)
     }
 
     /// IX-03: pay a fully funded pool out to its recipient.
@@ -42,7 +43,8 @@ pub mod paypulse {
         ctx.accounts.settle_pool()
     }
 
-    /// IX-04: mark an underfunded pool expired once its deadline has arrived.
+    /// IX-04: mark a pool expired once its deadline has arrived, if it is
+    /// underfunded or was left uncollected past the grace period.
     pub fn expire_pool(ctx: Context<ExpirePool>) -> Result<()> {
         ctx.accounts.expire_pool()
     }

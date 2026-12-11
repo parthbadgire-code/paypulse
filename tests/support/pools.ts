@@ -120,9 +120,10 @@ export function contribute(
   contributor: Actor,
   amount: number,
   contributorUsdc: PublicKey = contributor.usdcAccount,
+  note = "",
 ): Promise<string> {
   return program.methods
-    .contribute(new BN(amount))
+    .contribute(new BN(amount), note)
     .accountsStrict({
       contributor: contributor.publicKey,
       pool: pool.address,

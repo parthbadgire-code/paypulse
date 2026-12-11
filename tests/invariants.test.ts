@@ -146,20 +146,31 @@ describe("Invariants under random action sequences", () => {
       return openAction();
     }
 
-    // Pools whose deadline is far enough from `now` for the outcome to be certain.
+    // Pools far enough from their next time boundary for the outcome to be
+    // certain: the deadline, and for a full pool the end of the grace period.
+    const nearBoundary = (boundary: number) =>
+      now < boundary && now >= boundary - DEADLINE_MARGIN;
     const timeSafe = pools.filter(
       ({ model }) =>
         model.status !== "funding" ||
-        now >= model.deadline ||
-        now < model.deadline - DEADLINE_MARGIN,
+        !(
+          nearBoundary(model.deadline) ||
+          (model.remaining === 0 && nearBoundary(model.graceEnd))
+        ),
     );
     const open = timeSafe.filter(
       ({ model }) => model.status === "funding" && now < model.deadline,
     );
-    const overdue = funding.filter(({ model }) => now >= model.deadline);
+    const overdue = funding.filter(
+      ({ model }) =>
+        now >= model.deadline && (model.remaining > 0 || now >= model.graceEnd),
+    );
     const upcomingDeadlines = funding
       .map((pool) => pool.model.deadline)
       .filter((deadline) => deadline > now);
+    const upcomingGraceEnds = funding
+      .filter(({ model }) => model.remaining === 0 && model.graceEnd > now)
+      .map((pool) => pool.model.graceEnd);
 
     // Mostly aim at pools where the action can succeed, sometimes at any pool.
     const aimAt = (likely: Pool[], any: Pool[]) =>
@@ -172,7 +183,10 @@ describe("Invariants under random action sequences", () => {
       [15, "settle"],
       [timeSafe.length > 0 ? 12 : 0, "expire"],
       [18, "refund"],
-      [upcomingDeadlines.length > 0 ? 3 : 0, "travel"],
+      [
+        upcomingDeadlines.length + upcomingGraceEnds.length > 0 ? 3 : 0,
+        "travel",
+      ],
       [pools.length < MAX_POOLS ? 7 : 0, "open"],
     ]);
 
@@ -180,7 +194,15 @@ describe("Invariants under random action sequences", () => {
       case "open":
         return openAction();
       case "travel":
-        return { kind, to: Math.min(...upcomingDeadlines) };
+        // Usually on to the next deadline, sometimes past a full pool's grace period.
+        return {
+          kind,
+          to:
+            upcomingDeadlines.length > 0 &&
+            (upcomingGraceEnds.length === 0 || random.chance(0.8))
+              ? Math.min(...upcomingDeadlines)
+              : Math.min(...upcomingGraceEnds),
+        };
       case "contribute": {
         const pool = aimAt(open, timeSafe);
         return {

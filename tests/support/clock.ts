@@ -9,6 +9,9 @@ const POLL_ATTEMPTS = 50;
 export const HOUR = 60 * 60;
 export const DAY = 24 * HOUR;
 
+/** How long after the deadline only the recipient can close a full pool. */
+export const GRACE_PERIOD = 7 * DAY;
+
 /** The validator's unix time in seconds, which is what the program reads from `Clock`. */
 export async function chainTime(): Promise<number> {
   const clock = await connection.getAccountInfo(SYSVAR_CLOCK_PUBKEY);

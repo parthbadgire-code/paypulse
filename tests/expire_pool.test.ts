@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { travelTo } from "./support/clock";
+import { GRACE_PERIOD, HOUR, travelTo } from "./support/clock";
 import { expectError } from "./support/expect";
 import {
   expireAtDeadline,
@@ -39,13 +39,41 @@ describe("UC-05 expire_pool", () => {
     expect(statusOf(await fetchPool(pool))).to.equal("funding");
   });
 
-  it("REQ-18: refuses to expire a fully funded pool after its deadline", async () => {
+  it("REQ-18: refuses to expire a fully funded pool at its deadline", async () => {
     const { pool } = await openPoolWithDeposits([usdc(500)]);
     await travelTo(pool.deadline);
 
-    await expectError(expirePool(pool), "TargetAlreadyReached");
+    await expectError(expirePool(pool), "GracePeriodNotOver");
 
     expect(statusOf(await fetchPool(pool))).to.equal("funding");
+  });
+
+  it("REQ-18: refuses to expire a fully funded pool just before the grace period ends", async () => {
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
+    await travelTo(pool.deadline + GRACE_PERIOD - HOUR);
+
+    await expectError(expirePool(pool), "GracePeriodNotOver");
+
+    expect(statusOf(await fetchPool(pool))).to.equal("funding");
+  });
+
+  it("REQ-34: lets any signer expire an uncollected full pool once the grace period ends", async () => {
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
+    const stranger = await createActor();
+    await travelTo(pool.deadline + GRACE_PERIOD);
+
+    await expirePool(pool, stranger.keypair);
+
+    expect(statusOf(await fetchPool(pool))).to.equal("expired");
+  });
+
+  it("REQ-34: still lets the recipient collect a full pool nobody expired after the grace period", async () => {
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
+    await travelTo(pool.deadline + GRACE_PERIOD);
+
+    await settlePool(pool);
+
+    expect(statusOf(await fetchPool(pool))).to.equal("settled");
   });
 
   it("REQ-19: refuses to expire a settled pool", async () => {
