@@ -32,14 +32,11 @@ pub enum PayPulseError {
     #[msg("A fully funded pool can only be expired 7 days after its deadline.")]
     GracePeriodNotOver,
 
-    #[msg("Only the contributor can claim a refund for their own deposit.")]
-    UnauthorizedContributor,
+    #[msg("A refund can only be paid to the contributor who made the deposit.")]
+    ContributorMismatch,
 
     #[msg("Refunds can only be claimed on expired pools.")]
     PoolNotExpired,
-
-    #[msg("No refundable balance found or refund has already been claimed.")]
-    NothingToRefund,
 
     #[msg("Arithmetic overflow.")]
     MathOverflow,
@@ -58,4 +55,10 @@ pub enum PayPulseError {
 
     #[msg("Contribution note is longer than 80 bytes.")]
     NoteTooLong,
+
+    #[msg("Only the organizer can cancel this pool.")]
+    UnauthorizedOrganizer,
+
+    #[msg("A pool that holds contributions cannot be cancelled.")]
+    PoolHasContributions,
 }

@@ -1,5 +1,9 @@
 import { BN } from "@coral-xyz/anchor";
-import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import {
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  getAssociatedTokenAddressSync,
+  TOKEN_PROGRAM_ID,
+} from "@solana/spl-token";
 import { Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
 import { chainTime, DAY, travelTo } from "./clock";
 import { payer, program } from "./env";
@@ -149,6 +153,7 @@ export function settlePool(
     .settlePool()
     .accountsStrict({
       recipient: signer.publicKey,
+      organizer: pool.organizer.publicKey,
       pool: pool.address,
       poolVault: pool.vault,
       recipientUsdc: signer.usdcAccount,
@@ -169,23 +174,49 @@ export function expirePool(
     .rpc();
 }
 
-/**
- * Sends `claim_refund` signed by `signer` for the record of `recordOwner`,
- * paying into the signer's own token account.
- */
+interface RefundOptions {
+  /** Who sends the transaction. Defaults to a wallet unrelated to the pool. */
+  caller?: Keypair;
+  /** The wallet named as the one to pay. Defaults to the record's owner. */
+  payTo?: PublicKey;
+}
+
+/** Sends `claim_refund` for the contribution record of `recordOwner`. */
 export function claimRefund(
   pool: PoolFixture,
-  signer: Actor,
-  recordOwner: PublicKey = signer.publicKey,
+  recordOwner: PublicKey,
+  { caller = payer, payTo = recordOwner }: RefundOptions = {},
 ): Promise<string> {
   return program.methods
     .claimRefund()
     .accountsStrict({
-      contributor: signer.publicKey,
+      caller: caller.publicKey,
+      contributor: payTo,
+      organizer: pool.organizer.publicKey,
       pool: pool.address,
       poolVault: pool.vault,
-      contributorUsdc: signer.usdcAccount,
+      usdcMint: USDC_MINT,
+      contributorUsdc: getAssociatedTokenAddressSync(USDC_MINT, payTo),
       contributionRecord: findContributionRecord(pool.address, recordOwner),
+      tokenProgram: TOKEN_PROGRAM_ID,
+      associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+      systemProgram: SystemProgram.programId,
+    })
+    .signers([caller])
+    .rpc();
+}
+
+/** Sends `cancel_pool` signed by `signer`, who claims to be the organizer. */
+export function cancelPool(
+  pool: PoolFixture,
+  signer: Actor = pool.organizer,
+): Promise<string> {
+  return program.methods
+    .cancelPool()
+    .accountsStrict({
+      organizer: signer.publicKey,
+      pool: pool.address,
+      poolVault: pool.vault,
       tokenProgram: TOKEN_PROGRAM_ID,
     })
     .signers([signer.keypair])

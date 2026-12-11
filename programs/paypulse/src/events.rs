@@ -39,6 +39,12 @@ pub struct PoolExpired {
 }
 
 #[event]
+pub struct PoolCancelled {
+    pub pool: Pubkey,
+    pub organizer: Pubkey,
+}
+
+#[event]
 pub struct RefundClaimed {
     pub pool: Pubkey,
     pub contributor: Pubkey,

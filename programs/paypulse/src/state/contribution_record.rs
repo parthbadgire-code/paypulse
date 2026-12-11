@@ -1,6 +1,7 @@
 use anchor_lang::prelude::*;
 
-/// What one wallet has deposited into one pool.
+/// What one wallet has deposited into one pool. Closed when the deposit is
+/// refunded, so an existing record always holds a positive amount.
 ///
 /// PDA: `["contribution", pool, contributor]`
 #[account]
@@ -10,13 +11,5 @@ pub struct ContributionRecord {
     pub contributor: Pubkey,
     /// Sum of this wallet's deposits, in base units.
     pub amount: u64,
-    /// Set once the deposit has been paid back after expiry.
-    pub refunded: bool,
     pub bump: u8,
-}
-
-impl ContributionRecord {
-    pub fn is_refundable(&self) -> bool {
-        !self.refunded && self.amount > 0
-    }
 }

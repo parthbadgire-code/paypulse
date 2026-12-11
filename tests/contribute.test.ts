@@ -49,7 +49,6 @@ describe("UC-03 contribute", () => {
 
     const record = await fetchContributionRecord(pool, contributor.publicKey);
     expect(record.amount.toNumber()).to.equal(usdc(100));
-    expect(record.refunded).to.equal(false);
     expect(record.pool.toBase58()).to.equal(pool.address.toBase58());
     expect(record.contributor.toBase58()).to.equal(
       contributor.publicKey.toBase58(),

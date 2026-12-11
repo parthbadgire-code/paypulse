@@ -18,12 +18,13 @@ pub struct Contribute<'info> {
     )]
     pub pool: Account<'info, Pool>,
 
+    /// CHECK: The pool's vault, pinned by its seeds. See `custody`.
     #[account(
         mut,
         seeds = [VAULT_SEED, pool.key().as_ref()],
         bump = pool.vault_bump
     )]
-    pub pool_vault: Account<'info, TokenAccount>,
+    pub pool_vault: UncheckedAccount<'info>,
 
     #[account(
         mut,

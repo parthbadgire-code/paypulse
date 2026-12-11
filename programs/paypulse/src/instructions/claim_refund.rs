@@ -1,14 +1,27 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{transfer, Token, TokenAccount, Transfer};
+use anchor_spl::associated_token::AssociatedToken;
+use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::constants::{CONTRIBUTION_SEED, POOL_SEED, VAULT_SEED};
+use crate::custody::{close_vault_if_empty, pay_from_vault};
 use crate::errors::PayPulseError;
 use crate::events::RefundClaimed;
 use crate::state::{ContributionRecord, Pool, PoolStatus};
 
 #[derive(Accounts)]
 pub struct ClaimRefund<'info> {
-    pub contributor: Signer<'info>,
+    /// Whoever sends the refund. It can be anyone, because the money can only
+    /// go to the contributor. Pays for their token account if it is missing.
+    #[account(mut)]
+    pub caller: Signer<'info>,
+
+    /// CHECK: Only receives. `has_one` on the record proves it made the deposit.
+    #[account(mut)]
+    pub contributor: UncheckedAccount<'info>,
+
+    /// CHECK: Only receives the vault's rent when the last refund empties it.
+    #[account(mut, address = pool.organizer)]
+    pub organizer: UncheckedAccount<'info>,
 
     #[account(
         mut,
@@ -17,35 +30,45 @@ pub struct ClaimRefund<'info> {
     )]
     pub pool: Account<'info, Pool>,
 
+    /// CHECK: The pool's vault, pinned by its seeds. See `custody`.
     #[account(
         mut,
         seeds = [VAULT_SEED, pool.key().as_ref()],
         bump = pool.vault_bump
     )]
-    pub pool_vault: Account<'info, TokenAccount>,
+    pub pool_vault: UncheckedAccount<'info>,
+
+    #[account(address = pool.usdc_mint)]
+    pub usdc_mint: Account<'info, Mint>,
 
     #[account(
-        mut,
-        token::mint = pool.usdc_mint,
-        token::authority = contributor
+        init_if_needed,
+        payer = caller,
+        associated_token::mint = usdc_mint,
+        associated_token::authority = contributor
     )]
     pub contributor_usdc: Account<'info, TokenAccount>,
 
-    // Seeded from the stored contributor, not the signer, so a caller who
-    // passes someone else's record is refused with `UnauthorizedContributor`.
+    // Seeded from the stored contributor, so passing one wallet's record with
+    // another wallet as the destination is refused with `ContributorMismatch`.
+    // Closing the record returns its rent to the contributor and makes a
+    // second refund impossible.
     #[account(
         mut,
+        close = contributor,
         seeds = [
             CONTRIBUTION_SEED,
             pool.key().as_ref(),
             contribution_record.contributor.as_ref()
         ],
         bump = contribution_record.bump,
-        has_one = contributor @ PayPulseError::UnauthorizedContributor
+        has_one = contributor @ PayPulseError::ContributorMismatch
     )]
     pub contribution_record: Account<'info, ContributionRecord>,
 
     pub token_program: Program<'info, Token>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
+    pub system_program: Program<'info, System>,
 }
 
 impl ClaimRefund<'_> {
@@ -54,15 +77,22 @@ impl ClaimRefund<'_> {
             self.pool.status == PoolStatus::Expired,
             PayPulseError::PoolNotExpired
         );
-        require!(
-            self.contribution_record.is_refundable(),
-            PayPulseError::NothingToRefund
-        );
 
         let amount = self.contribution_record.amount;
-        self.pay_contributor(amount)?;
+        pay_from_vault(
+            &self.pool,
+            &self.pool_vault,
+            &self.contributor_usdc,
+            &self.token_program,
+            amount,
+        )?;
+        close_vault_if_empty(
+            &self.pool,
+            &self.pool_vault,
+            &self.organizer,
+            &self.token_program,
+        )?;
 
-        self.contribution_record.refunded = true;
         self.pool.total_refunded = self
             .pool
             .total_refunded
@@ -76,30 +106,5 @@ impl ClaimRefund<'_> {
         });
 
         Ok(())
-    }
-
-    fn pay_contributor(&self, amount: u64) -> Result<()> {
-        let pool_id = self.pool.pool_id.to_le_bytes();
-        let signer_seeds: &[&[&[u8]]] = &[&[
-            POOL_SEED,
-            self.pool.organizer.as_ref(),
-            &pool_id,
-            &[self.pool.bump],
-        ]];
-
-        let accounts = Transfer {
-            from: self.pool_vault.to_account_info(),
-            to: self.contributor_usdc.to_account_info(),
-            authority: self.pool.to_account_info(),
-        };
-
-        transfer(
-            CpiContext::new_with_signer(
-                self.token_program.to_account_info(),
-                accounts,
-                signer_seeds,
-            ),
-            amount,
-        )
     }
 }

@@ -1,5 +1,7 @@
+import { transfer } from "@solana/spl-token";
 import { expect } from "chai";
 import { travelTo } from "./support/clock";
+import { accountExists, connection, payer } from "./support/env";
 import { expectError } from "./support/expect";
 import {
   expireAtDeadline,
@@ -39,7 +41,7 @@ describe("UC-04 settle_pool", () => {
     await settlePool(pool);
 
     expect(await tokenBalance(pool.recipient.usdcAccount)).to.equal(usdc(500));
-    expect(await tokenBalance(pool.vault)).to.equal(0);
+    expect(await accountExists(pool.vault)).to.equal(false);
   });
 
   it("REQ-13: marks the pool settled", async () => {
@@ -66,7 +68,7 @@ describe("UC-04 settle_pool", () => {
     await expectError(settlePool(pool), "PoolNotFunding");
 
     expect(await tokenBalance(pool.recipient.usdcAccount)).to.equal(usdc(500));
-    expect(await tokenBalance(pool.vault)).to.equal(0);
+    expect(await accountExists(pool.vault)).to.equal(false);
   });
 
   it("REQ-15: refuses to settle an expired pool", async () => {
@@ -86,5 +88,36 @@ describe("UC-04 settle_pool", () => {
 
     expect(statusOf(await fetchPool(pool))).to.equal("settled");
     expect(await tokenBalance(pool.recipient.usdcAccount)).to.equal(usdc(500));
+  });
+
+  it("REQ-36: closes the emptied vault and returns its deposit to the organizer", async () => {
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
+    const vaultDeposit = await connection.getBalance(pool.vault);
+    const before = await connection.getBalance(pool.organizer.publicKey);
+
+    await settlePool(pool);
+
+    expect(await accountExists(pool.vault)).to.equal(false);
+    expect(await connection.getBalance(pool.organizer.publicKey)).to.equal(
+      before + vaultDeposit,
+    );
+  });
+
+  it("REQ-36: pays the target and leaves the vault open when it holds USDC sent outside a deposit", async () => {
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
+    const sender = await createActor(usdc(3));
+    await transfer(
+      connection,
+      payer,
+      sender.usdcAccount,
+      pool.vault,
+      sender.keypair,
+      usdc(3),
+    );
+
+    await settlePool(pool);
+
+    expect(await tokenBalance(pool.recipient.usdcAccount)).to.equal(usdc(500));
+    expect(await tokenBalance(pool.vault)).to.equal(usdc(3));
   });
 });

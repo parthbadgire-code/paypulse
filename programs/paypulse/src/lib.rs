@@ -2,11 +2,12 @@
 //!
 //! Contributors pool USDC toward a fixed target. If the target is met, the
 //! designated recipient claims all of it; if the deadline arrives first, each
-//! contributor reclaims their own deposit. The organizer never has custody.
+//! contributor gets their own deposit back. The organizer never has custody.
 
 use anchor_lang::prelude::*;
 
 pub mod constants;
+pub mod custody;
 pub mod errors;
 pub mod events;
 pub mod instructions;
@@ -49,8 +50,14 @@ pub mod paypulse {
         ctx.accounts.expire_pool()
     }
 
-    /// IX-05: return a contributor's deposit from an expired pool.
+    /// IX-05: return a contributor's deposit from an expired pool. Anyone can
+    /// send it; the money only ever goes to the contributor.
     pub fn claim_refund(ctx: Context<ClaimRefund>) -> Result<()> {
         ctx.accounts.claim_refund()
+    }
+
+    /// IX-06: let the organizer remove a pool nobody has paid into.
+    pub fn cancel_pool(ctx: Context<CancelPool>) -> Result<()> {
+        ctx.accounts.cancel_pool()
     }
 }

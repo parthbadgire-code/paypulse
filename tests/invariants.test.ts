@@ -4,8 +4,15 @@ import { expect } from "chai";
 import { chainTime, HOUR, travelTo } from "./support/clock";
 import { connection, program } from "./support/env";
 import { expectError } from "./support/expect";
-import { Expected, Ledger, MIN_CONTRIBUTION, PoolModel } from "./support/model";
 import {
+  Expected,
+  Ledger,
+  MIN_CONTRIBUTION,
+  ModelStatus,
+  PoolModel,
+} from "./support/model";
+import {
+  cancelPool,
   claimRefund,
   contribute,
   expirePool,
@@ -49,7 +56,14 @@ type Action =
   | { kind: "contribute"; pool: Pool; contributor: Wallet; amount: number }
   | { kind: "settle"; pool: Pool; signer: Wallet }
   | { kind: "expire"; pool: Pool; caller: Wallet }
-  | { kind: "refund"; pool: Pool; signer: Wallet; recordOwner: Wallet }
+  | {
+      kind: "refund";
+      pool: Pool;
+      caller: Wallet;
+      recordOwner: Wallet;
+      payTo: Wallet;
+    }
+  | { kind: "cancel"; pool: Pool; signer: Wallet }
   | { kind: "travel"; to: number };
 
 const address = (wallet: Wallet) => wallet.actor.publicKey.toBase58();
@@ -65,7 +79,9 @@ function describeAction(action: Action): string {
     case "expire":
       return `${action.caller.label} expires ${action.pool.label}`;
     case "refund":
-      return `${action.signer.label} claims the refund of ${action.recordOwner.label} from ${action.pool.label}`;
+      return `${action.caller.label} sends the refund of ${action.recordOwner.label} from ${action.pool.label} to ${action.payTo.label}`;
+    case "cancel":
+      return `${action.signer.label} cancels ${action.pool.label}`;
     case "travel":
       return `clock moves to ${action.to}`;
   }
@@ -120,12 +136,13 @@ describe("Invariants under random action sequences", () => {
       }
     }
 
-    const count = (status: PoolStatus) =>
+    const count = (status: ModelStatus) =>
       pools.filter((pool) => pool.model.status === status).length;
     console.log(
       `      seed ${SEED}: ${tally.accepted} accepted, ${tally.refused} refused ` +
         `(${tally.organizerAttemptsRefused} by the organizer); pools: ` +
-        `${count("settled")} settled, ${count("expired")} expired, ${count("funding")} funding`,
+        `${count("settled")} settled, ${count("expired")} expired, ` +
+        `${count("cancelled")} cancelled, ${count("funding")} funding`,
     );
 
     // The organizer must have tried, or REQ-27 was never put to the test.
@@ -133,7 +150,7 @@ describe("Invariants under random action sequences", () => {
   });
 
   function chooseAction(now: number): Action {
-    const inStatus = (status: PoolStatus) =>
+    const inStatus = (status: ModelStatus) =>
       pools.filter((pool) => pool.model.status === status);
     const funding = inStatus("funding");
     const openAction = (): Action => ({
@@ -183,6 +200,7 @@ describe("Invariants under random action sequences", () => {
       [15, "settle"],
       [timeSafe.length > 0 ? 12 : 0, "expire"],
       [18, "refund"],
+      [6, "cancel"],
       [
         upcomingDeadlines.length + upcomingGraceEnds.length > 0 ? 3 : 0,
         "travel",
@@ -229,16 +247,33 @@ describe("Invariants under random action sequences", () => {
           caller: random.pick(wallets),
         };
       case "refund": {
-        const signer = random.chance(0.7)
-          ? random.pick(contributors)
-          : organizer;
+        const caller = random.pick(wallets);
+        const recordOwner = random.pick(contributors);
         return {
           kind,
           pool: aimAt(inStatus("expired"), pools),
-          signer,
-          recordOwner: random.chance(0.6) ? signer : random.pick(contributors),
+          caller,
+          recordOwner,
+          // Usually the depositor, sometimes the sender trying to take it.
+          payTo: random.chance(0.7) ? recordOwner : caller,
         };
       }
+      case "cancel":
+        return {
+          kind,
+          pool: aimAt(
+            pools.filter(
+              ({ model }) =>
+                model.status !== "cancelled" && model.contributed === 0,
+            ),
+            pools,
+          ),
+          signer: random.weighted([
+            [6, organizer],
+            [2, recipient],
+            [2, random.pick(contributors)],
+          ]),
+        };
     }
   }
 
@@ -273,6 +308,7 @@ describe("Invariants under random action sequences", () => {
           model: new PoolModel(
             action.target,
             action.deadline,
+            address(organizer),
             address(recipient),
             ledger,
           ),
@@ -304,14 +340,19 @@ describe("Invariants under random action sequences", () => {
       case "refund":
         return checkOutcome(
           action.pool.model.refund(
-            address(action.signer),
             address(action.recordOwner),
+            address(action.payTo),
           ),
-          claimRefund(
-            action.pool.fixture,
-            action.signer.actor,
-            action.recordOwner.actor.publicKey,
-          ),
+          claimRefund(action.pool.fixture, action.recordOwner.actor.publicKey, {
+            caller: action.caller.actor.keypair,
+            payTo: action.payTo.actor.publicKey,
+          }),
+          action.caller,
+        );
+      case "cancel":
+        return checkOutcome(
+          action.pool.model.cancel(address(action.signer)),
+          cancelPool(action.pool.fixture, action.signer.actor),
           action.signer,
         );
     }
@@ -340,10 +381,23 @@ describe("Invariants under random action sequences", () => {
       ...wallets.map((wallet) => wallet.actor.usdcAccount),
     ];
     const accounts = await connection.getMultipleAccountsInfo(keys);
-    const tokenAmount = (index: number) =>
-      Number(AccountLayout.decode(accounts[index]!.data).amount);
+    // A closed token account holds nothing.
+    const tokenAmount = (index: number) => {
+      const account = accounts[index];
+      return account ? Number(AccountLayout.decode(account.data).amount) : 0;
+    };
 
     pools.forEach(({ label, model }, index) => {
+      // REQ-36, REQ-38: a vault exists only while it can still hold money.
+      expect(
+        accounts[index * 2 + 1] !== null,
+        `${label} vault exists`,
+      ).to.equal(model.vaultOpen);
+      if (model.status === "cancelled") {
+        expect(accounts[index * 2], `${label} was removed`).to.equal(null);
+        return;
+      }
+
       const pool = program.coder.accounts.decode(
         "pool",
         accounts[index * 2]!.data,
