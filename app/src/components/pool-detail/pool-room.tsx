@@ -1,10 +1,7 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import { CircleAlertIcon } from "lucide-react";
 import { PoolCard } from "@/components/pool/pool-card";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { cluster } from "@/config/cluster";
 import { useChainNow, useClockOffset } from "@/hooks/use-chain-clock";
 import { usePageField } from "@/hooks/use-page-field";
 import { useContributions } from "@/hooks/use-pool";
@@ -26,10 +23,13 @@ export function PoolRoom({ pool }: { pool: Pool }) {
   const phase = poolPhase(pool, now);
   usePageField(phase === "settled" || phase === "expired" ? phase : null);
 
-  const own = contributions.find(
-    (entry) => publicKey !== null && entry.contributor.equals(publicKey),
-  );
-  const supported = pool.mint.equals(cluster.usdcMint);
+  // A refunded deposit leaves no record, so the split per person is only
+  // known while every deposit is still in the pool.
+  const held = contributions.reduce((sum, entry) => sum + entry.amount, 0n);
+  const shares =
+    held === pool.raised
+      ? contributions.map((entry) => entry.amount)
+      : [pool.raised];
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -41,11 +41,7 @@ export function PoolRoom({ pool }: { pool: Pool }) {
         title={pool.title}
         phase={phase}
         target={pool.target}
-        shares={
-          contributions.length > 0
-            ? contributions.map((entry) => entry.amount)
-            : [pool.raised]
-        }
+        shares={shares}
         recipient={walletLabel(pool.recipient, publicKey)}
         deadline={formatDateTime(pool.deadline - clockOffset)}
         note={
@@ -55,26 +51,23 @@ export function PoolRoom({ pool }: { pool: Pool }) {
         }
         className="w-full"
       />
-      <PoolLinks pool={pool} />
+      <PoolLinks
+        pool={pool}
+        closesAt={phase === "open" ? pool.deadline - clockOffset : null}
+      />
 
       <PoolThread pool={pool} viewer={publicKey} />
 
-      {supported ? (
-        <PoolComposer
-          pool={pool}
-          step={nextStep(pool, phase, publicKey, own)}
-          connected={publicKey !== null}
-        />
-      ) : (
-        <Alert>
-          <CircleAlertIcon />
-          <AlertTitle>This pool is not in USDC</AlertTitle>
-          <AlertDescription>
-            It collects the token {pool.mint.toBase58()}, which this app does
-            not handle, so there is nothing to do with it here.
-          </AlertDescription>
-        </Alert>
-      )}
+      <PoolComposer
+        pool={pool}
+        step={nextStep(pool, {
+          phase,
+          now,
+          viewer: publicKey,
+          contributions,
+        })}
+        connected={publicKey !== null}
+      />
     </div>
   );
 }

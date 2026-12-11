@@ -1,6 +1,7 @@
 "use client";
 
 import type { PublicKey } from "@solana/web3.js";
+import { Bubble } from "@/components/chat/bubble";
 import { Message } from "@/components/chat/message";
 import { SystemNote } from "@/components/chat/system-note";
 import { Thread, ThreadItem } from "@/components/chat/thread";
@@ -72,15 +73,21 @@ function ActivityRow({
     case "refunded": {
       const mine = sentBy(entry, viewer);
       const returned = entry.kind === "refunded";
+      const side = mine ? "out" : "in";
       return (
         <Message
           author={shortAddress(entry.actor)}
-          side={mine ? "out" : "in"}
+          side={side}
           meta={<Receipt signature={entry.signature} />}
         >
+          {entry.kind === "contributed" && entry.note && (
+            <Bubble side={side} className="wrap-anywhere">
+              {entry.note}
+            </Bubble>
+          )}
           <MoneyBubble
             amount={entry.amount}
-            side={mine ? "out" : "in"}
+            side={side}
             caption={
               returned
                 ? `back to ${mine ? "your" : "their"} wallet`
@@ -102,7 +109,9 @@ function ActivityRow({
     case "expired":
       return (
         <SystemNote tone="expired">
-          Closed at {formatUsdc(pool.raised)} of {formatUsdc(pool.target)} USDC.
+          {pool.raised < pool.target
+            ? `Closed at ${formatUsdc(pool.raised)} of ${formatUsdc(pool.target)} USDC.`
+            : "The recipient did not collect in time."}{" "}
           Refunds are open.
         </SystemNote>
       );

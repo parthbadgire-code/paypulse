@@ -2,7 +2,12 @@ import { ConnectWalletDialog } from "@/components/wallet/connect-wallet-dialog";
 import type { NextStep } from "@/lib/program/next-step";
 import type { Pool } from "@/lib/program/pool";
 import { ContributeForm } from "./contribute-form";
-import { ExpireAction, RefundAction, SettleAction } from "./pool-actions";
+import {
+  ExpireAction,
+  RefundAction,
+  RefundAllAction,
+  SettleAction,
+} from "./pool-actions";
 
 interface PoolComposerProps {
   pool: Pool;
@@ -18,9 +23,11 @@ export function PoolComposer({ pool, step, connected }: PoolComposerProps) {
     case "settle":
       return <SettleAction pool={pool} />;
     case "expire":
-      return <ExpireAction pool={pool} />;
+      return <ExpireAction pool={pool} uncollected={step.uncollected} />;
     case "refund":
-      return <RefundAction pool={pool} amount={step.amount} />;
+      return <RefundAction pool={pool} contribution={step.contribution} />;
+    case "refundAll":
+      return <RefundAllAction pool={pool} contributions={step.contributions} />;
     case "wait":
       return (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-4xl bg-foreground/8 px-5 py-4">

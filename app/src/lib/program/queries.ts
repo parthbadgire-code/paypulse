@@ -5,8 +5,6 @@ import { type Contribution, type Pool, toContribution, toPool } from "./pool";
 const DISCRIMINATOR = 8;
 const PUBKEY = 32;
 
-/** `Pool.usdc_mint` follows the discriminator, organizer and recipient. */
-const POOL_MINT_OFFSET = DISCRIMINATOR + PUBKEY + PUBKEY;
 const RECORD_POOL_OFFSET = DISCRIMINATOR;
 const RECORD_CONTRIBUTOR_OFFSET = DISCRIMINATOR + PUBKEY;
 
@@ -14,14 +12,9 @@ function matches(offset: number, key: PublicKey) {
   return { memcmp: { offset, bytes: key.toBase58() } };
 }
 
-/** Every pool denominated in `mint`. */
-export async function fetchPools(
-  program: PaypulseProgram,
-  mint: PublicKey,
-): Promise<Pool[]> {
-  const accounts = await program.account.pool.all([
-    matches(POOL_MINT_OFFSET, mint),
-  ]);
+/** Every pool. The program only opens pools in USDC. */
+export async function fetchPools(program: PaypulseProgram): Promise<Pool[]> {
+  const accounts = await program.account.pool.all();
   return accounts.map(({ publicKey, account }) => toPool(publicKey, account));
 }
 
@@ -33,7 +26,7 @@ export async function fetchPool(
   return account ? toPool(address, account) : null;
 }
 
-/** Everyone who has put money into `pool`. */
+/** The deposits `pool` still holds. */
 export async function fetchContributions(
   program: PaypulseProgram,
   pool: PublicKey,
@@ -44,7 +37,7 @@ export async function fetchContributions(
   return accounts.map(({ account }) => toContribution(account));
 }
 
-/** Every pool `contributor` has put money into. */
+/** Every deposit of `contributor` that a pool still holds. */
 export async function fetchContributionsBy(
   program: PaypulseProgram,
   contributor: PublicKey,

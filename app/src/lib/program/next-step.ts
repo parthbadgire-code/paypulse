@@ -1,9 +1,9 @@
 import type { PublicKey } from "@solana/web3.js";
 import {
   type Contribution,
+  collectionWindowOver,
   type Pool,
   type PoolPhase,
-  refundable,
 } from "./pool";
 
 /**
@@ -13,15 +13,26 @@ import {
 export type NextStep =
   | { kind: "contribute" }
   | { kind: "settle" }
-  | { kind: "expire" }
-  | { kind: "refund"; amount: bigint }
+  /** `uncollected`: the pool is full but its recipient never came for it. */
+  | { kind: "expire"; uncollected: boolean }
+  /** Take back the viewer's own deposit. */
+  | { kind: "refund"; contribution: Contribution }
+  /** Send back the deposits other people still have in the pool. */
+  | { kind: "refundAll"; contributions: Contribution[] }
   | { kind: "wait"; message: string };
+
+interface Situation {
+  phase: PoolPhase;
+  /** Unix seconds on the validator's clock. */
+  now: number;
+  viewer: PublicKey | null;
+  /** The deposits the pool still holds. */
+  contributions: Contribution[];
+}
 
 export function nextStep(
   pool: Pool,
-  phase: PoolPhase,
-  viewer: PublicKey | null,
-  own: Contribution | undefined,
+  { phase, now, viewer, contributions }: Situation,
 ): NextStep {
   switch (phase) {
     case "open":
@@ -31,15 +42,22 @@ export function nextStep(
 
     case "full":
       if (viewer?.equals(pool.recipient)) return { kind: "settle" };
+      if (collectionWindowOver(pool, now)) {
+        return viewer
+          ? { kind: "expire", uncollected: true }
+          : wait(
+              "The recipient has not collected this pool. Connect a wallet to open refunds.",
+            );
+      }
       return wait(
         viewer
-          ? "The pool is full. It is waiting for the recipient to collect it."
+          ? "The pool is full. It is waiting for the recipient to collect it. If it is still uncollected 7 days after the deadline, anyone can open refunds."
           : "The pool is full. The recipient can connect their wallet to collect it.",
       );
 
     case "overdue":
       return viewer
-        ? { kind: "expire" }
+        ? { kind: "expire", uncollected: false }
         : wait(
             "The deadline passed before the pool filled. Connect a wallet to open refunds.",
           );
@@ -48,13 +66,22 @@ export function nextStep(
       return wait("This pool was paid out to the recipient and is closed.");
 
     case "expired": {
-      const amount = refundable(own);
-      if (amount > 0n) return { kind: "refund", amount };
-      return wait(
-        own
-          ? "You have taken your money back. This pool is closed."
-          : "This pool expired. Everyone who paid in can take their money back.",
+      const own = contributions.find((entry) =>
+        viewer?.equals(entry.contributor),
       );
+      if (own) return { kind: "refund", contribution: own };
+      if (contributions.length === 0) {
+        return wait(
+          pool.raised > 0n
+            ? "Everyone has their money back. This pool is closed."
+            : "This pool expired with nothing in it.",
+        );
+      }
+      return viewer
+        ? { kind: "refundAll", contributions }
+        : wait(
+            "This pool expired. Connect a wallet to send everyone their money back.",
+          );
     }
   }
 }

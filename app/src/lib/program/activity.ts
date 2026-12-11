@@ -9,7 +9,7 @@ type EventName = keyof Events;
 /** One thing that happened to a pool, read back from the program's events. */
 export type PoolEvent =
   | { kind: "created"; actor: PublicKey }
-  | { kind: "contributed"; actor: PublicKey; amount: bigint }
+  | { kind: "contributed"; actor: PublicKey; amount: bigint; note: string }
   | { kind: "settled"; actor: PublicKey; amount: bigint }
   | { kind: "expired" }
   | { kind: "refunded"; actor: PublicKey; amount: bigint };
@@ -51,26 +51,26 @@ export async function fetchPoolActivity(
     const time = transaction.blockTime ?? null;
     return [...parser.parseLogs(logs)]
       .filter((event) => (event.data.pool as PublicKey).equals(pool))
-      .map((event) => ({
-        ...toPoolEvent(event.name as EventName, event.data),
-        signature,
-        time,
-      }));
+      .flatMap((event) => {
+        const entry = toPoolEvent(event.name as EventName, event.data);
+        return entry ? [{ ...entry, signature, time }] : [];
+      });
   });
 }
 
-function toPoolEvent(name: EventName, data: unknown): PoolEvent {
+function toPoolEvent(name: EventName, data: unknown): PoolEvent | null {
   switch (name) {
     case "poolCreated": {
       const { organizer } = data as Events["poolCreated"];
       return { kind: "created", actor: organizer };
     }
     case "contributionMade": {
-      const { contributor, amount } = data as Events["contributionMade"];
+      const { contributor, amount, note } = data as Events["contributionMade"];
       return {
         kind: "contributed",
         actor: contributor,
         amount: toBigInt(amount),
+        note,
       };
     }
     case "poolSettled": {
@@ -83,6 +83,9 @@ function toPoolEvent(name: EventName, data: unknown): PoolEvent {
       const { contributor, amount } = data as Events["refundClaimed"];
       return { kind: "refunded", actor: contributor, amount: toBigInt(amount) };
     }
+    // A cancelled pool no longer exists, so it has no history to show.
+    case "poolCancelled":
+      return null;
   }
 }
 

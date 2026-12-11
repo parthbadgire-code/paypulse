@@ -1,13 +1,25 @@
 "use client";
 
+import { useWallet } from "@solana/wallet-adapter-react";
 import { ExternalLinkIcon, LinkIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { explorerUrl } from "@/lib/explorer";
 import type { Pool } from "@/lib/program/pool";
+import { CalendarButton } from "./calendar-button";
+import { CancelPoolButton } from "./cancel-pool-button";
 
-/** Share the pool, or check it on a block explorer. */
-export function PoolLinks({ pool }: { pool: Pool }) {
+interface PoolLinksProps {
+  pool: Pool;
+  /** When collecting stops, on this device's clock. Null once it has. */
+  closesAt: number | null;
+}
+
+/** Share the pool, remember its deadline, check it on a block explorer, or remove it. */
+export function PoolLinks({ pool, closesAt }: PoolLinksProps) {
+  const { publicKey } = useWallet();
+  const removable = pool.raised === 0n && publicKey?.equals(pool.organizer);
+
   const copyLink = async () => {
     await navigator.clipboard.writeText(window.location.href);
     toast.success("Link copied. Send it to the group.");
@@ -19,6 +31,7 @@ export function PoolLinks({ pool }: { pool: Pool }) {
         <LinkIcon data-icon="inline-start" />
         Copy link
       </Button>
+      {closesAt !== null && <CalendarButton pool={pool} closesAt={closesAt} />}
       <Button asChild variant="outline" size="sm">
         <a
           href={explorerUrl("address", pool.address.toBase58())}
@@ -29,6 +42,7 @@ export function PoolLinks({ pool }: { pool: Pool }) {
           <ExternalLinkIcon data-icon="inline-end" />
         </a>
       </Button>
+      {removable && <CancelPoolButton pool={pool} />}
     </div>
   );
 }

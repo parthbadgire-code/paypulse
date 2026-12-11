@@ -8,6 +8,12 @@ interface TransactionOptions<Input, Result> {
   send: (program: PaypulseProgram, input: Input) => Promise<Result>;
   /** Shown once the transaction is confirmed. */
   success: string;
+  /**
+   * Runs once the transaction is confirmed, before the screen refreshes. A
+   * callback passed to `mutate` would be dropped if that refresh unmounts
+   * the component that sent the transaction.
+   */
+  onConfirmed?: () => void;
 }
 
 /**
@@ -17,6 +23,7 @@ interface TransactionOptions<Input, Result> {
 export function useTransaction<Input = void, Result = string>({
   send,
   success,
+  onConfirmed,
 }: TransactionOptions<Input, Result>) {
   const program = useProgram();
   const queryClient = useQueryClient();
@@ -25,6 +32,7 @@ export function useTransaction<Input = void, Result = string>({
     mutationFn: (input: Input) => send(program, input),
     onSuccess: () => {
       toast.success(success);
+      onConfirmed?.();
       return queryClient.invalidateQueries();
     },
     onError: (error) => {

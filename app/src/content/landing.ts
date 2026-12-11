@@ -193,7 +193,7 @@ export const howItWorks = {
     },
     expired: {
       title: "The deadline comes first",
-      body: "Anyone can mark the pool expired. Then each person takes back exactly what they put in, straight from the vault, without asking anyone.",
+      body: "Anyone can mark the pool expired. Then every deposit goes straight from the vault back to the wallet it came from. Anyone can send the refunds, and nobody can redirect them.",
       earlierShares: [usdc(300), usdc(300), usdc(300)],
       thread: [
         { id: "pool", kind: "pool", author: "Maya", side: "out" },
@@ -223,7 +223,7 @@ export const guarantee = {
     {
       term: "No fee",
       detail:
-        "The program takes nothing. You pay Solana's network cost and a small storage deposit the first time you use a pool.",
+        "The program takes nothing. You pay Solana's network cost and a small storage deposit the first time you use a pool. A refund returns that deposit too.",
     },
     {
       term: "Fixed terms",
@@ -239,8 +239,8 @@ export const guarantee = {
   limits: {
     title: "What it does not do",
     items: [
-      "It cannot recover a lost wallet. If the recipient loses access after the pool fills, the money stays locked, so choose the recipient with care.",
-      "Nothing happens by itself. Collecting, expiring and refunding each need someone to sign with their wallet.",
+      "It cannot change the recipient. If they never collect a full pool, refunds only open 7 days after the deadline, so choose the recipient with care.",
+      "Nothing happens by itself. Collecting, expiring and refunding each need someone to sign with their wallet. Anyone in the group can sign the last two.",
       "It is not live with real money. The program is unaudited and runs on test networks.",
     ],
   },
@@ -343,36 +343,41 @@ export const faq = {
     {
       question: "Who can take money out of a pool?",
       answer:
-        "Only two things can happen. The recipient named when the pool was created can collect the full amount once the pool is full. Or, once the pool has expired, each contributor can take back their own deposit. The organizer has no special access.",
+        "Only two things can happen. The recipient named when the pool was created can collect the full amount once the pool is full. Or, once the pool has expired, each deposit goes back to the wallet that paid it. Anyone can send those refunds, but nobody can redirect them. The organizer has no special access.",
     },
     {
       question: "What happens if the pool is not full by the deadline?",
       answer:
-        "Contributions stop. Anyone can then mark the pool expired, which opens refunds, and each contributor claims their own deposit in full.",
+        "Contributions stop. Anyone can then mark the pool expired, which opens refunds. Each contributor can take their own deposit back in full, or one person can send everyone's at once.",
     },
     {
       question: "What if it fills before the deadline?",
       answer:
-        "The recipient can collect straight away. A full pool can never be expired, even after its deadline has passed.",
+        "The recipient can collect straight away, and nobody else can close a full pool. Only if it is still uncollected 7 days after the deadline can it be expired and refunded, so the money is never stuck.",
     },
     {
       question: "Can I put in more than my share?",
       answer:
-        "You can contribute as many times as you like, up to the amount the pool still needs. A payment that would overfill the pool is rejected.",
+        "You can contribute as many times as you like, up to the amount the pool still needs. A payment that would overfill the pool is rejected. The smallest contribution is 1 USDC.",
     },
     {
       question: "Can the organizer change the recipient or the amount?",
       answer: "No. The terms are fixed when the pool is created.",
     },
     {
+      question: "Can the organizer cancel a pool?",
+      answer:
+        "Only while nobody has paid in. From the first contribution on, the pool runs to one of its two endings.",
+    },
+    {
       question: "Does PayPulse charge anything?",
       answer:
-        "No. The only costs are Solana's network fee and a small one-time storage deposit when you open a pool or contribute to one for the first time.",
+        "No. The only costs are Solana's network fee and a small one-time storage deposit when you open a pool or contribute to one for the first time. A refund returns the contributor's deposit with it.",
     },
     {
       question: "Which wallets and tokens work?",
       answer:
-        "Any Solana wallet, such as Phantom or Solflare. Pools on this site are in USDC.",
+        "Any Solana wallet, such as Phantom or Solflare. Pools are in USDC only: the program refuses any other token.",
     },
     {
       question: "Is this live with real money?",

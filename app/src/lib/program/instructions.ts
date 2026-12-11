@@ -1,10 +1,11 @@
 import { BN } from "@coral-xyz/anchor";
 import {
+  ASSOCIATED_TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
-import { type PublicKey, SystemProgram } from "@solana/web3.js";
+import { type PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import type { PaypulseProgram } from "./client";
 import { findContributionRecord, findPool, findVault } from "./pda";
 import type { Pool } from "./pool";
@@ -45,16 +46,22 @@ export async function createPool(
   return { signature, pool };
 }
 
-/** Moves `amount` from the connected wallet into the pool's vault. */
+/** What a contributor sends: an amount in base units and a note, which may be empty. */
+export interface Deposit {
+  amount: bigint;
+  note: string;
+}
+
+/** Moves the deposit from the connected wallet into the pool's vault. */
 export function contribute(
   program: PaypulseProgram,
   pool: Pool,
-  amount: bigint,
+  { amount, note }: Deposit,
 ): Promise<string> {
   const contributor = signer(program);
 
   return program.methods
-    .contribute(toBN(amount))
+    .contribute(toBN(amount), note)
     .accountsStrict({
       contributor,
       pool: pool.address,
@@ -79,6 +86,7 @@ export function settlePool(
     .settlePool()
     .accountsStrict({
       recipient,
+      organizer: pool.organizer,
       pool: pool.address,
       poolVault: findVault(pool.address),
       recipientUsdc,
@@ -88,7 +96,10 @@ export function settlePool(
     .rpc();
 }
 
-/** Closes a pool that missed its target. Any wallet may do this after the deadline. */
+/**
+ * Closes a pool that missed its target, or a full one its recipient left
+ * uncollected. Any wallet may do this once the program allows it.
+ */
 export function expirePool(
   program: PaypulseProgram,
   pool: Pool,
@@ -99,27 +110,72 @@ export function expirePool(
     .rpc();
 }
 
-/** Returns the connected wallet's own deposit from an expired pool. */
-export function claimRefund(
+/** Refunds that fit in one transaction with room to spare. */
+const REFUNDS_PER_TRANSACTION = 5;
+
+/**
+ * Sends each of `contributors` their deposit back from an expired pool. The
+ * connected wallet only pays the fees: the program pays the wallet stored
+ * with each deposit and nobody else. The wallet signs every batch at once.
+ */
+export async function sendRefunds(
+  program: PaypulseProgram,
+  pool: Pool,
+  contributors: PublicKey[],
+): Promise<string[]> {
+  const { provider } = program;
+  if (!provider.sendAll) throw new Error("Connect a wallet first.");
+  const caller = signer(program);
+
+  const refunds = await Promise.all(
+    contributors.map((contributor) =>
+      program.methods
+        .claimRefund()
+        .accountsStrict({
+          caller,
+          contributor,
+          organizer: pool.organizer,
+          pool: pool.address,
+          poolVault: findVault(pool.address),
+          usdcMint: pool.mint,
+          contributorUsdc: getAssociatedTokenAddressSync(
+            pool.mint,
+            contributor,
+          ),
+          contributionRecord: findContributionRecord(pool.address, contributor),
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .instruction(),
+    ),
+  );
+
+  const batches = [];
+  for (
+    let start = 0;
+    start < refunds.length;
+    start += REFUNDS_PER_TRANSACTION
+  ) {
+    const batch = refunds.slice(start, start + REFUNDS_PER_TRANSACTION);
+    batches.push({ tx: new Transaction().add(...batch) });
+  }
+  return provider.sendAll(batches);
+}
+
+/** Removes a pool nobody has paid into. Only its organizer can. */
+export function cancelPool(
   program: PaypulseProgram,
   pool: Pool,
 ): Promise<string> {
-  const contributor = signer(program);
-  const contributorUsdc = getAssociatedTokenAddressSync(pool.mint, contributor);
-
   return program.methods
-    .claimRefund()
+    .cancelPool()
     .accountsStrict({
-      contributor,
+      organizer: signer(program),
       pool: pool.address,
       poolVault: findVault(pool.address),
-      contributorUsdc,
-      contributionRecord: findContributionRecord(pool.address, contributor),
       tokenProgram: TOKEN_PROGRAM_ID,
     })
-    .preInstructions([
-      ensureTokenAccount(contributor, contributorUsdc, pool.mint),
-    ])
     .rpc();
 }
 
