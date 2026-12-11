@@ -1,6 +1,4 @@
 import type { PublicKey } from "@solana/web3.js";
-import { useRouter } from "next/navigation";
-import { routes } from "@/config/site";
 import {
   cancelPool,
   contribute,
@@ -51,12 +49,9 @@ export function useSendRefunds(pool: Pool, success: string) {
   });
 }
 
-/** Removes the pool, then leaves its page, which no longer has anything to show. */
 export function useCancelPool(pool: Pool) {
-  const router = useRouter();
   return useTransaction({
     send: (program) => cancelPool(program, pool),
-    success: "Pool removed. Its deposit is back in your wallet.",
-    onConfirmed: () => router.push(routes.pools),
+    success: "Pool cancelled.",
   });
 }

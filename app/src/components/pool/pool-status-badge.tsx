@@ -9,6 +9,7 @@ const VARIANTS: Record<PoolPhase, ComponentProps<typeof Badge>["variant"]> = {
   overdue: "outline",
   settled: "settled",
   expired: "expired",
+  cancelled: "outline",
 };
 
 export function PoolStatusBadge({ phase }: { phase: PoolPhase }) {

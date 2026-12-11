@@ -22,6 +22,7 @@ const FILLS: Record<PoolPhase, string> = {
   overdue: INK,
   settled: "#00c389",
   expired: "#ffc53d",
+  cancelled: INK,
 };
 
 const HEADING = "Gabarito";

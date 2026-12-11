@@ -1,6 +1,5 @@
 import { BN } from "@coral-xyz/anchor";
 import {
-  ASSOCIATED_TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
   TOKEN_PROGRAM_ID,
@@ -92,7 +91,7 @@ export function settlePool(
       recipientUsdc,
       tokenProgram: TOKEN_PROGRAM_ID,
     })
-    .preInstructions([ensureTokenAccount(recipient, recipientUsdc, pool.mint)])
+    .preInstructions([ensureTokenAccount(recipient, recipient, pool.mint)])
     .rpc();
 }
 
@@ -111,12 +110,13 @@ export function expirePool(
 }
 
 /** Refunds that fit in one transaction with room to spare. */
-const REFUNDS_PER_TRANSACTION = 5;
+const REFUNDS_PER_TRANSACTION = 4;
 
 /**
  * Sends each of `contributors` their deposit back from an expired pool. The
- * connected wallet only pays the fees: the program pays the wallet stored
- * with each deposit and nobody else. The wallet signs every batch at once.
+ * program pays the wallet stored with each deposit and nobody else; the
+ * connected wallet pays the fees, and for a USDC account if a contributor no
+ * longer has one. The wallet signs every batch at once.
  */
 export async function sendRefunds(
   program: PaypulseProgram,
@@ -128,8 +128,9 @@ export async function sendRefunds(
   const caller = signer(program);
 
   const refunds = await Promise.all(
-    contributors.map((contributor) =>
-      program.methods
+    contributors.map(async (contributor) => [
+      ensureTokenAccount(caller, contributor, pool.mint),
+      await program.methods
         .claimRefund()
         .accountsStrict({
           caller,
@@ -137,18 +138,15 @@ export async function sendRefunds(
           organizer: pool.organizer,
           pool: pool.address,
           poolVault: findVault(pool.address),
-          usdcMint: pool.mint,
+          contributionRecord: findContributionRecord(pool.address, contributor),
           contributorUsdc: getAssociatedTokenAddressSync(
             pool.mint,
             contributor,
           ),
-          contributionRecord: findContributionRecord(pool.address, contributor),
           tokenProgram: TOKEN_PROGRAM_ID,
-          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-          systemProgram: SystemProgram.programId,
         })
         .instruction(),
-    ),
+    ]),
   );
 
   const batches = [];
@@ -158,12 +156,12 @@ export async function sendRefunds(
     start += REFUNDS_PER_TRANSACTION
   ) {
     const batch = refunds.slice(start, start + REFUNDS_PER_TRANSACTION);
-    batches.push({ tx: new Transaction().add(...batch) });
+    batches.push({ tx: new Transaction().add(...batch.flat()) });
   }
   return provider.sendAll(batches);
 }
 
-/** Removes a pool nobody has paid into. Only its organizer can. */
+/** Cancels a pool nobody has paid into. Only its organizer can. */
 export function cancelPool(
   program: PaypulseProgram,
   pool: Pool,
@@ -179,15 +177,18 @@ export function cancelPool(
     .rpc();
 }
 
-/** Creates the owner's token account if it does not exist yet, so a payout cannot fail on it. */
+/**
+ * Creates the owner's token account at `payer`'s cost if it does not exist
+ * yet, so a payout cannot fail on it.
+ */
 function ensureTokenAccount(
+  payer: PublicKey,
   owner: PublicKey,
-  tokenAccount: PublicKey,
   mint: PublicKey,
 ) {
   return createAssociatedTokenAccountIdempotentInstruction(
-    owner,
-    tokenAccount,
+    payer,
+    getAssociatedTokenAddressSync(mint, owner),
     owner,
     mint,
   );

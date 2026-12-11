@@ -12,7 +12,8 @@ export type PoolEvent =
   | { kind: "contributed"; actor: PublicKey; amount: bigint; note: string }
   | { kind: "settled"; actor: PublicKey; amount: bigint }
   | { kind: "expired" }
-  | { kind: "refunded"; actor: PublicKey; amount: bigint };
+  | { kind: "refunded"; actor: PublicKey; amount: bigint }
+  | { kind: "cancelled"; actor: PublicKey };
 
 export type PoolActivity = PoolEvent & {
   signature: string;
@@ -51,14 +52,15 @@ export async function fetchPoolActivity(
     const time = transaction.blockTime ?? null;
     return [...parser.parseLogs(logs)]
       .filter((event) => (event.data.pool as PublicKey).equals(pool))
-      .flatMap((event) => {
-        const entry = toPoolEvent(event.name as EventName, event.data);
-        return entry ? [{ ...entry, signature, time }] : [];
-      });
+      .map((event) => ({
+        ...toPoolEvent(event.name as EventName, event.data),
+        signature,
+        time,
+      }));
   });
 }
 
-function toPoolEvent(name: EventName, data: unknown): PoolEvent | null {
+function toPoolEvent(name: EventName, data: unknown): PoolEvent {
   switch (name) {
     case "poolCreated": {
       const { organizer } = data as Events["poolCreated"];
@@ -83,9 +85,10 @@ function toPoolEvent(name: EventName, data: unknown): PoolEvent | null {
       const { contributor, amount } = data as Events["refundClaimed"];
       return { kind: "refunded", actor: contributor, amount: toBigInt(amount) };
     }
-    // A cancelled pool no longer exists, so it has no history to show.
-    case "poolCancelled":
-      return null;
+    case "poolCancelled": {
+      const { organizer } = data as Events["poolCancelled"];
+      return { kind: "cancelled", actor: organizer };
+    }
   }
 }
 

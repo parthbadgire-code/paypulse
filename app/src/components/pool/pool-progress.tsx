@@ -11,6 +11,7 @@ const FILLS: Record<PoolPhase, string> = {
   overdue: "bg-foreground",
   settled: "bg-settled",
   expired: "bg-expired",
+  cancelled: "bg-foreground",
 };
 
 interface PoolProgressProps {

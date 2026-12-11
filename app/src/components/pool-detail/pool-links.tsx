@@ -15,10 +15,13 @@ interface PoolLinksProps {
   closesAt: number | null;
 }
 
-/** Share the pool, remember its deadline, check it on a block explorer, or remove it. */
+/** Share the pool, remember its deadline, check it on a block explorer, or cancel it. */
 export function PoolLinks({ pool, closesAt }: PoolLinksProps) {
   const { publicKey } = useWallet();
-  const removable = pool.raised === 0n && publicKey?.equals(pool.organizer);
+  const cancellable =
+    pool.raised === 0n &&
+    pool.status !== "cancelled" &&
+    publicKey?.equals(pool.organizer);
 
   const copyLink = async () => {
     await navigator.clipboard.writeText(window.location.href);
@@ -42,7 +45,7 @@ export function PoolLinks({ pool, closesAt }: PoolLinksProps) {
           <ExternalLinkIcon data-icon="inline-end" />
         </a>
       </Button>
-      {removable && <CancelPoolButton pool={pool} />}
+      {cancellable && <CancelPoolButton pool={pool} />}
     </div>
   );
 }

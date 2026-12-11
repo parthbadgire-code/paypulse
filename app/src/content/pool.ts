@@ -8,6 +8,7 @@ export const phaseLabels: Record<PoolPhase, string> = {
   overdue: "Past deadline",
   settled: "Paid out",
   expired: "Expired",
+  cancelled: "Cancelled",
 };
 
 /** What each signature will do, said before the wallet asks for it. */
@@ -46,11 +47,11 @@ export const poolActions = {
       "After you sign, every deposit still in the vault goes back to the wallet that paid it. You only pay the network fee. None of the money can come to you.",
   }),
   cancel: {
-    label: "Remove pool",
-    title: "Remove this pool?",
+    label: "Cancel pool",
+    title: "Cancel this pool?",
     description:
-      "Nobody has paid in, so no money moves. The link stops working, and the SOL you put down to open the pool comes back to your wallet.",
-    confirm: "Remove pool",
+      "Nobody has paid in, so no money moves. The pool closes for good and leaves the list. Anyone who opens its link will see that it was cancelled.",
+    confirm: "Cancel pool",
     dismiss: "Keep it",
   },
   calendar: {

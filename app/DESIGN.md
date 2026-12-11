@@ -278,9 +278,9 @@ error red; the message says what to do next.
 ### Confirmations
 
 Signing is the confirmation for anything that moves money, so those actions
-say what they will do in the composer and need no dialog. Removing a pool is
+say what they will do in the composer and need no dialog. Cancelling a pool is
 the one action that asks first: an alert dialog with a quiet "Keep it" and a
-red-tinted "Remove pool".
+red-tinted "Cancel pool".
 
 ### Link preview
 

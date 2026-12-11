@@ -115,6 +115,13 @@ function ActivityRow({
           Refunds are open.
         </SystemNote>
       );
+
+    case "cancelled":
+      return (
+        <SystemNote>
+          {walletLabel(entry.actor, viewer)} cancelled this pool.
+        </SystemNote>
+      );
   }
 }
 

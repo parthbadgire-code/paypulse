@@ -83,6 +83,11 @@ export function nextStep(
             "This pool expired. Connect a wallet to send everyone their money back.",
           );
     }
+
+    case "cancelled":
+      return wait(
+        "The organizer cancelled this pool before anyone paid in. It cannot be reopened.",
+      );
   }
 }
 

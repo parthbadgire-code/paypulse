@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2Icon } from "lucide-react";
+import { BanIcon } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,7 +20,7 @@ import type { Pool } from "@/lib/program/pool";
 
 const { cancel: copy } = poolActions;
 
-/** Lets the organizer remove a pool nobody has paid into, after confirming. */
+/** Lets the organizer cancel a pool nobody has paid into, after confirming. */
 export function CancelPoolButton({ pool }: { pool: Pool }) {
   const cancel = useCancelPool(pool);
 
@@ -31,7 +31,7 @@ export function CancelPoolButton({ pool }: { pool: Pool }) {
           {cancel.isPending ? (
             <Spinner data-icon="inline-start" />
           ) : (
-            <Trash2Icon data-icon="inline-start" />
+            <BanIcon data-icon="inline-start" />
           )}
           {copy.label}
         </Button>

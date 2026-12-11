@@ -367,7 +367,7 @@ export const faq = {
     {
       question: "Can the organizer cancel a pool?",
       answer:
-        "Only while nobody has paid in. From the first contribution on, the pool runs to one of its two endings.",
+        "Only while nobody has paid in, and a cancelled pool stays cancelled: its link can never be pointed at a different recipient or amount. From the first contribution on, the pool runs to one of its two endings.",
     },
     {
       question: "Does PayPulse charge anything?",

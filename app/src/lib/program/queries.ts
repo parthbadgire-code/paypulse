@@ -12,10 +12,15 @@ function matches(offset: number, key: PublicKey) {
   return { memcmp: { offset, bytes: key.toBase58() } };
 }
 
-/** Every pool. The program only opens pools in USDC. */
+/**
+ * Every pool worth listing. A cancelled pool keeps its account, so that its
+ * link still says what happened, but nobody needs to find it again.
+ */
 export async function fetchPools(program: PaypulseProgram): Promise<Pool[]> {
   const accounts = await program.account.pool.all();
-  return accounts.map(({ publicKey, account }) => toPool(publicKey, account));
+  return accounts
+    .map(({ publicKey, account }) => toPool(publicKey, account))
+    .filter((pool) => pool.status !== "cancelled");
 }
 
 export async function fetchPool(

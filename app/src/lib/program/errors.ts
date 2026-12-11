@@ -23,9 +23,10 @@ const PROGRAM_ERRORS: Record<string, string> = {
   ContributionBelowMinimum:
     "The smallest contribution is 1 USDC, unless it is exactly what the pool still needs.",
   NoteTooLong: "That note is too long. Shorten it a little.",
-  UnauthorizedOrganizer: "Only the wallet that opened this pool can remove it.",
+  UnauthorizedOrganizer: "Only the wallet that opened this pool can cancel it.",
   PoolHasContributions:
-    "Someone has paid into this pool, so it can no longer be removed.",
+    "Someone has paid into this pool, so it can no longer be cancelled.",
+  PoolAlreadyCancelled: "This pool has already been cancelled.",
   // Anchor's own error for a contribution record that is gone or never existed.
   AccountNotInitialized:
     "There is nothing to refund here. It may already have been sent back.",

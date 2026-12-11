@@ -6,14 +6,15 @@ type PoolAccount = IdlAccounts<Paypulse>["pool"];
 type ContributionRecordAccount = IdlAccounts<Paypulse>["contributionRecord"];
 
 /** What the program stores. */
-export type PoolStatus = "funding" | "settled" | "expired";
+export type PoolStatus = "funding" | "settled" | "expired" | "cancelled";
 
 /**
  * What a person can do with a pool right now. `funding` splits into three:
  * still collecting, full and waiting on the recipient, or past its deadline
  * and waiting for someone to mark it expired.
  */
-export type PoolPhase = "open" | "full" | "overdue" | "settled" | "expired";
+export type PoolPhase =
+  "open" | "full" | "overdue" | "settled" | "expired" | "cancelled";
 
 /** Longest title the program stores, in UTF-8 bytes (`MAX_TITLE_LEN`). */
 export const MAX_TITLE_BYTES = 64;
