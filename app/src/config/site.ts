@@ -1,5 +1,7 @@
 export const site = {
   name: "PayPulse",
+  /** Where the app is served, so shared links can point at their preview image. */
+  url: process.env.NEXT_PUBLIC_SITE_URL,
   title: "PayPulse: group payments where nobody holds the money",
   description:
     "Pool USDC toward a shared payment on Solana. Fill the pool and the recipient gets all of it. Miss the deadline and everyone takes their own money back.",

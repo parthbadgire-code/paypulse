@@ -9,6 +9,7 @@ import { BEAT } from "@/lib/motion";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: site.url ? new URL(site.url) : undefined,
   title: { default: site.title, template: `%s · ${site.name}` },
   description: site.description,
 };
