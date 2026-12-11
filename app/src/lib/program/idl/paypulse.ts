@@ -87,6 +87,10 @@ export type Paypulse = {
           }
         },
         {
+          "name": "usdcMint",
+          "writable": true
+        },
+        {
           "name": "tokenProgram",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
@@ -179,6 +183,10 @@ export type Paypulse = {
           }
         },
         {
+          "name": "usdcMint",
+          "writable": true
+        },
+        {
           "name": "contributionRecord",
           "writable": true,
           "pda": {
@@ -219,6 +227,94 @@ export type Paypulse = {
         {
           "name": "tokenProgram",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "closeRecord",
+      "docs": [
+        "IX-07: let a contributor reclaim their record's rent after the pool",
+        "has paid out."
+      ],
+      "discriminator": [
+        111,
+        192,
+        122,
+        188,
+        38,
+        234,
+        242,
+        249
+      ],
+      "accounts": [
+        {
+          "name": "contributor",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "contributionRecord"
+          ]
+        },
+        {
+          "name": "pool",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.organizer",
+                "account": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "contributionRecord",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  116,
+                  114,
+                  105,
+                  98,
+                  117,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "contribution_record.contributor",
+                "account": "contributionRecord"
+              }
+            ]
+          }
         }
       ],
       "args": []
@@ -582,6 +678,10 @@ export type Paypulse = {
           }
         },
         {
+          "name": "usdcMint",
+          "writable": true
+        },
+        {
           "name": "recipientUsdc",
           "writable": true
         },
@@ -806,6 +906,11 @@ export type Paypulse = {
       "code": 6020,
       "name": "poolAlreadyCancelled",
       "msg": "This pool has already been cancelled."
+    },
+    {
+      "code": 6021,
+      "name": "poolNotSettled",
+      "msg": "A contribution record can only be closed after its pool has paid out."
     }
   ],
   "types": [
@@ -854,7 +959,8 @@ export type Paypulse = {
       "name": "contributionRecord",
       "docs": [
         "What one wallet has deposited into one pool. Closed when the deposit is",
-        "refunded, so an existing record always holds a positive amount.",
+        "refunded, or by its contributor once the pool has paid out, so an existing",
+        "record always holds a positive amount.",
         "",
         "PDA: `[\"contribution\", pool, contributor]`"
       ],

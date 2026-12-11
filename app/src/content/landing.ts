@@ -370,9 +370,14 @@ export const faq = {
         "Only while nobody has paid in, and a cancelled pool stays cancelled: its link can never be pointed at a different recipient or amount. From the first contribution on, the pool runs to one of its two endings.",
     },
     {
+      question: "Can we chat in a pool?",
+      answer:
+        "No. The thread shows what happened on-chain: who paid in, and the note they attached to their payment. To say something, add a note when you pay.",
+    },
+    {
       question: "Does PayPulse charge anything?",
       answer:
-        "No. The only costs are Solana's network fee and a small one-time storage deposit when you open a pool or contribute to one for the first time. A refund returns the contributor's deposit with it.",
+        "No. The only costs are Solana's network fee and a small one-time storage deposit when you open a pool or contribute to one for the first time. A refund returns the contributor's deposit with it, and after a payout each contributor can take theirs back.",
     },
     {
       question: "Which wallets and tokens work?",

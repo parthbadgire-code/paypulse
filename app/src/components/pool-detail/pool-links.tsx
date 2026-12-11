@@ -1,13 +1,17 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import { ExternalLinkIcon, LinkIcon } from "lucide-react";
+import { ExternalLinkIcon, Share2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { poolActions } from "@/content/pool";
 import { explorerUrl } from "@/lib/explorer";
+import { formatDateTime } from "@/lib/format";
 import type { Pool } from "@/lib/program/pool";
 import { CalendarButton } from "./calendar-button";
 import { CancelPoolButton } from "./cancel-pool-button";
+
+const { share: copy } = poolActions;
 
 interface PoolLinksProps {
   pool: Pool;
@@ -23,16 +27,31 @@ export function PoolLinks({ pool, closesAt }: PoolLinksProps) {
     pool.status !== "cancelled" &&
     publicKey?.equals(pool.organizer);
 
-  const copyLink = async () => {
-    await navigator.clipboard.writeText(window.location.href);
-    toast.success("Link copied. Send it to the group.");
+  // Phones hand the pool's progress to whichever chat the person picks.
+  // Where the browser cannot share, the link goes to the clipboard.
+  const share = async () => {
+    const url = window.location.href;
+    if (!navigator.share) {
+      // The browser can refuse the clipboard, for example inside a frame.
+      await navigator.clipboard.writeText(url).then(
+        () => toast.success(copy.copied),
+        () => toast.error(copy.refused),
+      );
+      return;
+    }
+
+    const closes = closesAt === null ? null : formatDateTime(closesAt);
+    // Rejects when the person closes the share sheet, which is not an error.
+    await navigator
+      .share({ title: pool.title, text: copy.text(pool, closes), url })
+      .catch(() => undefined);
   };
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button variant="secondary" size="sm" onClick={copyLink}>
-        <LinkIcon data-icon="inline-start" />
-        Copy link
+      <Button variant="secondary" size="sm" onClick={share}>
+        <Share2Icon data-icon="inline-start" />
+        {copy.label}
       </Button>
       {closesAt !== null && <CalendarButton pool={pool} closesAt={closesAt} />}
       <Button asChild variant="outline" size="sm">

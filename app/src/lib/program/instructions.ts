@@ -4,7 +4,12 @@ import {
   getAssociatedTokenAddressSync,
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
-import { type PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+import {
+  type PublicKey,
+  SystemProgram,
+  Transaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
 import type { PaypulseProgram } from "./client";
 import { findContributionRecord, findPool, findVault } from "./pda";
 import type { Pool } from "./pool";
@@ -88,6 +93,7 @@ export function settlePool(
       organizer: pool.organizer,
       pool: pool.address,
       poolVault: findVault(pool.address),
+      usdcMint: pool.mint,
       recipientUsdc,
       tokenProgram: TOKEN_PROGRAM_ID,
     })
@@ -97,16 +103,19 @@ export function settlePool(
 
 /**
  * Closes a pool that missed its target, or a full one its recipient left
- * uncollected. Any wallet may do this once the program allows it.
+ * uncollected, and sends each of `contributors` their deposit back in the
+ * same signature. Any wallet may do this once the program allows it.
  */
-export function expirePool(
+export async function expireAndRefund(
   program: PaypulseProgram,
   pool: Pool,
-): Promise<string> {
-  return program.methods
+  contributors: PublicKey[],
+): Promise<string[]> {
+  const expire = await program.methods
     .expirePool()
     .accountsStrict({ caller: signer(program), pool: pool.address })
-    .rpc();
+    .instruction();
+  return sendRefunds(program, pool, contributors, [expire]);
 }
 
 /** Refunds that fit in one transaction with room to spare. */
@@ -116,12 +125,14 @@ const REFUNDS_PER_TRANSACTION = 4;
  * Sends each of `contributors` their deposit back from an expired pool. The
  * program pays the wallet stored with each deposit and nobody else; the
  * connected wallet pays the fees, and for a USDC account if a contributor no
- * longer has one. The wallet signs every batch at once.
+ * longer has one. `first` runs before the first refund. The wallet signs
+ * every batch at once.
  */
 export async function sendRefunds(
   program: PaypulseProgram,
   pool: Pool,
   contributors: PublicKey[],
+  first: TransactionInstruction[] = [],
 ): Promise<string[]> {
   const { provider } = program;
   if (!provider.sendAll) throw new Error("Connect a wallet first.");
@@ -138,6 +149,7 @@ export async function sendRefunds(
           organizer: pool.organizer,
           pool: pool.address,
           poolVault: findVault(pool.address),
+          usdcMint: pool.mint,
           contributionRecord: findContributionRecord(pool.address, contributor),
           contributorUsdc: getAssociatedTokenAddressSync(
             pool.mint,
@@ -149,16 +161,16 @@ export async function sendRefunds(
     ]),
   );
 
-  const batches = [];
-  for (
-    let start = 0;
-    start < refunds.length;
-    start += REFUNDS_PER_TRANSACTION
-  ) {
-    const batch = refunds.slice(start, start + REFUNDS_PER_TRANSACTION);
-    batches.push({ tx: new Transaction().add(...batch.flat()) });
-  }
-  return provider.sendAll(batches);
+  const batches = [first];
+  refunds.forEach((refund, index) => {
+    if (index > 0 && index % REFUNDS_PER_TRANSACTION === 0) batches.push([]);
+    batches.at(-1)!.push(...refund);
+  });
+  return provider.sendAll(
+    batches
+      .filter((batch) => batch.length > 0)
+      .map((batch) => ({ tx: new Transaction().add(...batch) })),
+  );
 }
 
 /** Cancels a pool nobody has paid into. Only its organizer can. */
@@ -172,7 +184,28 @@ export function cancelPool(
       organizer: signer(program),
       pool: pool.address,
       poolVault: findVault(pool.address),
+      usdcMint: pool.mint,
       tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .rpc();
+}
+
+/**
+ * Closes the connected wallet's record in a pool that has paid out, which
+ * returns the SOL it cost to open.
+ */
+export function closeRecord(
+  program: PaypulseProgram,
+  pool: Pool,
+): Promise<string> {
+  const contributor = signer(program);
+
+  return program.methods
+    .closeRecord()
+    .accountsStrict({
+      contributor,
+      pool: pool.address,
+      contributionRecord: findContributionRecord(pool.address, contributor),
     })
     .rpc();
 }

@@ -3,8 +3,9 @@ import {
   cancelPool,
   contribute,
   createPool,
+  closeRecord,
   type Deposit,
-  expirePool,
+  expireAndRefund,
   type PoolTerms,
   sendRefunds,
   settlePool,
@@ -33,10 +34,12 @@ export function useSettlePool(pool: Pool) {
   });
 }
 
-export function useExpirePool(pool: Pool) {
+/** Closes the pool and returns the deposits of the wallets given when it runs. */
+export function useExpirePool(pool: Pool, success: string) {
   return useTransaction({
-    send: (program) => expirePool(program, pool),
-    success: "Pool marked expired. Refunds are open.",
+    send: (program, contributors: PublicKey[]) =>
+      expireAndRefund(program, pool, contributors),
+    success,
   });
 }
 
@@ -46,6 +49,13 @@ export function useSendRefunds(pool: Pool, success: string) {
     send: (program, contributors: PublicKey[]) =>
       sendRefunds(program, pool, contributors),
     success,
+  });
+}
+
+export function useCloseRecord(pool: Pool) {
+  return useTransaction({
+    send: (program) => closeRecord(program, pool),
+    success: "Done. The SOL is back in your wallet.",
   });
 }
 

@@ -13,12 +13,17 @@ import {
 export type NextStep =
   | { kind: "contribute" }
   | { kind: "settle" }
-  /** `uncollected`: the pool is full but its recipient never came for it. */
-  | { kind: "expire"; uncollected: boolean }
+  /**
+   * Close the pool and send back what it holds. `uncollected`: the pool is
+   * full but its recipient never came for it.
+   */
+  | { kind: "expire"; uncollected: boolean; contributions: Contribution[] }
   /** Take back the viewer's own deposit. */
   | { kind: "refund"; contribution: Contribution }
   /** Send back the deposits other people still have in the pool. */
   | { kind: "refundAll"; contributions: Contribution[] }
+  /** Take back the SOL the viewer's record cost, once the pool has paid out. */
+  | { kind: "closeRecord" }
   | { kind: "wait"; message: string };
 
 interface Situation {
@@ -34,6 +39,8 @@ export function nextStep(
   pool: Pool,
   { phase, now, viewer, contributions }: Situation,
 ): NextStep {
+  const own = contributions.find((entry) => viewer?.equals(entry.contributor));
+
   switch (phase) {
     case "open":
       return viewer
@@ -44,7 +51,7 @@ export function nextStep(
       if (viewer?.equals(pool.recipient)) return { kind: "settle" };
       if (collectionWindowOver(pool, now)) {
         return viewer
-          ? { kind: "expire", uncollected: true }
+          ? { kind: "expire", uncollected: true, contributions }
           : wait(
               "The recipient has not collected this pool. Connect a wallet to open refunds.",
             );
@@ -57,18 +64,17 @@ export function nextStep(
 
     case "overdue":
       return viewer
-        ? { kind: "expire", uncollected: false }
+        ? { kind: "expire", uncollected: false, contributions }
         : wait(
             "The deadline passed before the pool filled. Connect a wallet to open refunds.",
           );
 
     case "settled":
-      return wait("This pool was paid out to the recipient and is closed.");
+      return own
+        ? { kind: "closeRecord" }
+        : wait("This pool was paid out to the recipient and is closed.");
 
     case "expired": {
-      const own = contributions.find((entry) =>
-        viewer?.equals(entry.contributor),
-      );
       if (own) return { kind: "refund", contribution: own };
       if (contributions.length === 0) {
         return wait(

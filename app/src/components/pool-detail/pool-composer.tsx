@@ -3,6 +3,7 @@ import type { NextStep } from "@/lib/program/next-step";
 import type { Pool } from "@/lib/program/pool";
 import { ContributeForm } from "./contribute-form";
 import {
+  CloseRecordAction,
   ExpireAction,
   RefundAction,
   RefundAllAction,
@@ -23,11 +24,19 @@ export function PoolComposer({ pool, step, connected }: PoolComposerProps) {
     case "settle":
       return <SettleAction pool={pool} />;
     case "expire":
-      return <ExpireAction pool={pool} uncollected={step.uncollected} />;
+      return (
+        <ExpireAction
+          pool={pool}
+          uncollected={step.uncollected}
+          contributions={step.contributions}
+        />
+      );
     case "refund":
       return <RefundAction pool={pool} contribution={step.contribution} />;
     case "refundAll":
       return <RefundAllAction pool={pool} contributions={step.contributions} />;
+    case "closeRecord":
+      return <CloseRecordAction pool={pool} />;
     case "wait":
       return (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-4xl bg-foreground/8 px-5 py-4">

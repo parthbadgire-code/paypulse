@@ -81,6 +81,10 @@
           }
         },
         {
+          "name": "usdc_mint",
+          "writable": true
+        },
+        {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
@@ -173,6 +177,10 @@
           }
         },
         {
+          "name": "usdc_mint",
+          "writable": true
+        },
+        {
           "name": "contribution_record",
           "writable": true,
           "pda": {
@@ -213,6 +221,94 @@
         {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_record",
+      "docs": [
+        "IX-07: let a contributor reclaim their record's rent after the pool",
+        "has paid out."
+      ],
+      "discriminator": [
+        111,
+        192,
+        122,
+        188,
+        38,
+        234,
+        242,
+        249
+      ],
+      "accounts": [
+        {
+          "name": "contributor",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "contribution_record"
+          ]
+        },
+        {
+          "name": "pool",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.organizer",
+                "account": "Pool"
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "contribution_record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  116,
+                  114,
+                  105,
+                  98,
+                  117,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "contribution_record.contributor",
+                "account": "ContributionRecord"
+              }
+            ]
+          }
         }
       ],
       "args": []
@@ -576,6 +672,10 @@
           }
         },
         {
+          "name": "usdc_mint",
+          "writable": true
+        },
+        {
           "name": "recipient_usdc",
           "writable": true
         },
@@ -800,6 +900,11 @@
       "code": 6020,
       "name": "PoolAlreadyCancelled",
       "msg": "This pool has already been cancelled."
+    },
+    {
+      "code": 6021,
+      "name": "PoolNotSettled",
+      "msg": "A contribution record can only be closed after its pool has paid out."
     }
   ],
   "types": [
@@ -848,7 +953,8 @@
       "name": "ContributionRecord",
       "docs": [
         "What one wallet has deposited into one pool. Closed when the deposit is",
-        "refunded, so an existing record always holds a positive amount.",
+        "refunded, or by its contributor once the pool has paid out, so an existing",
+        "record always holds a positive amount.",
         "",
         "PDA: `[\"contribution\", pool, contributor]`"
       ],

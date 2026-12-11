@@ -235,8 +235,7 @@ input wells.
 - **Shape:** full pill, 40px tall (48px for the landing call to action).
 - **Primary:** coral fill, ink label, weight 600. Hover darkens the coral by
   mixing in 12 percent ink.
-- **Secondary:** ink fill, paper label. Used for the wallet button and "Copy
-  link".
+- **Secondary:** ink fill, paper label. Used for the wallet button and "Share".
 - **Outline / Ghost:** transparent with an ink hairline or no border; hover
   adds an 8 percent ink wash.
 - **Focus:** 3px ink ring at 50 percent. **Loading:** a spinner replaces the

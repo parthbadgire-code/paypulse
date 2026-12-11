@@ -2,6 +2,7 @@
 
 import { poolActions } from "@/content/pool";
 import {
+  useCloseRecord,
   useExpirePool,
   useSendRefunds,
   useSettlePool,
@@ -21,20 +22,29 @@ export function SettleAction({ pool }: { pool: Pool }) {
   );
 }
 
-/** Anyone closes a pool that missed its deadline or was never collected. */
+/**
+ * Anyone closes a pool that missed its deadline or was never collected, and
+ * returns what it holds in the same signature.
+ */
 export function ExpireAction({
   pool,
   uncollected,
+  contributions,
 }: {
   pool: Pool;
   uncollected: boolean;
+  contributions: Contribution[];
 }) {
-  const expire = useExpirePool(pool);
+  const copy = poolActions.expire(pool, uncollected);
+  const expire = useExpirePool(pool, copy.success);
   return (
     <ConfirmAction
-      {...poolActions.expire(pool, uncollected)}
+      label={copy.label}
+      preview={copy.preview}
       pending={expire.isPending}
-      onConfirm={() => expire.mutate()}
+      onConfirm={() =>
+        expire.mutate(contributions.map((entry) => entry.contributor))
+      }
     />
   );
 }
@@ -80,6 +90,18 @@ export function RefundAllAction({
       onConfirm={() =>
         refund.mutate(contributions.map((entry) => entry.contributor))
       }
+    />
+  );
+}
+
+/** A contributor takes back the SOL their record cost, once the pool has paid out. */
+export function CloseRecordAction({ pool }: { pool: Pool }) {
+  const close = useCloseRecord(pool);
+  return (
+    <ConfirmAction
+      {...poolActions.closeRecord}
+      pending={close.isPending}
+      onConfirm={() => close.mutate()}
     />
   );
 }
