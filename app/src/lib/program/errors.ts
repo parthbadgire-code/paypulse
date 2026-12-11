@@ -29,6 +29,8 @@ const PROGRAM_ERRORS: Record<string, string> = {
   PoolAlreadyCancelled: "This pool has already been cancelled.",
   PoolNotSettled:
     "The storage deposit can be taken back once the pool has paid out.",
+  RefundAccountNotAssociated:
+    "A refund you send for someone else can only go to their main USDC account.",
   // Anchor's own error for a contribution record that is gone or never existed.
   AccountNotInitialized:
     "There is nothing to refund here. It may already have been sent back.",

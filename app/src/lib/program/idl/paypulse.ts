@@ -911,6 +911,11 @@ export type Paypulse = {
       "code": 6021,
       "name": "poolNotSettled",
       "msg": "A contribution record can only be closed after its pool has paid out."
+    },
+    {
+      "code": 6022,
+      "name": "refundAccountNotAssociated",
+      "msg": "A refund sent for someone else must go to their associated USDC account."
     }
   ],
   "types": [

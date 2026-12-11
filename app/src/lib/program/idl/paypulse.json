@@ -905,6 +905,11 @@
       "code": 6021,
       "name": "PoolNotSettled",
       "msg": "A contribution record can only be closed after its pool has paid out."
+    },
+    {
+      "code": 6022,
+      "name": "RefundAccountNotAssociated",
+      "msg": "A refund sent for someone else must go to their associated USDC account."
     }
   ],
   "types": [
