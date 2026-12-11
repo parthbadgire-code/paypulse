@@ -879,8 +879,19 @@ shared pool link shows its title, progress and preview image.
 ### Frontend checks
 ```bash
 yarn app:lint
+yarn app:test
 yarn build
 ```
+`yarn app:test` runs the unit tests of the app's own logic: which action each
+wallet is offered in each pool state, form validation, error messages, the
+calendar file and the wallet links. They need no validator.
+
+### Continuous integration
+Every pull request runs formatting, the app's unit tests, build, lint and type
+check, and `cargo fmt` and Clippy on the program in both its mainnet and
+devnet builds (`.github/workflows/ci.yml`). The program's own tests are not
+part of it, because they need a Surfpool validator; run them locally as
+described above.
 
 ---
 
