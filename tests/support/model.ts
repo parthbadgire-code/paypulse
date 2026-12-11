@@ -8,11 +8,8 @@ export const MIN_CONTRIBUTION = usdc(1);
 /** The error the program must return, or `null` when it must accept. */
 export type Expected = string | null;
 
-/** A cancelled pool no longer exists on chain. */
-export type ModelStatus = PoolStatus | "cancelled";
-
-/** What Anchor returns when an instruction names an account that is gone. */
-const GONE = "AccountNotInitialized";
+/** What Anchor returns when an instruction names a record that is gone. */
+const NO_RECORD = "AccountNotInitialized";
 
 /** USDC balance every wallet should hold, keyed by wallet address. */
 export class Ledger {
@@ -39,7 +36,7 @@ export class Ledger {
  * Checks run in the same order as on chain so the expected error is exact.
  */
 export class PoolModel {
-  status: ModelStatus = "funding";
+  status: PoolStatus = "funding";
   contributed = 0;
   refunded = 0;
   paidOut = 0;
@@ -77,7 +74,6 @@ export class PoolModel {
   }
 
   contribute(contributor: string, amount: number, now: number): Expected {
-    if (this.status === "cancelled") return GONE;
     if (amount === 0) return "ZeroContributionAmount";
     if (this.status !== "funding") return "PoolNotFunding";
     if (now >= this.deadline) return "PoolDeadlinePassed";
@@ -96,7 +92,6 @@ export class PoolModel {
   }
 
   settle(signer: string): Expected {
-    if (this.status === "cancelled") return GONE;
     if (signer !== this.recipient) return "UnauthorizedRecipient";
     if (this.status !== "funding") return "PoolNotFunding";
     if (this.contributed !== this.target) return "TargetNotReached";
@@ -108,7 +103,6 @@ export class PoolModel {
   }
 
   expire(now: number): Expected {
-    if (this.status === "cancelled") return GONE;
     if (this.status !== "funding") return "PoolNotFunding";
     if (now < this.deadline) return "DeadlineNotReached";
     if (this.contributed === this.target && now < this.graceEnd) {
@@ -124,9 +118,8 @@ export class PoolModel {
    * whose record it is and which wallet the transaction names to be paid.
    */
   refund(recordOwner: string, payTo: string): Expected {
-    if (this.status === "cancelled") return GONE;
     const deposit = this.deposits.get(recordOwner);
-    if (deposit === undefined) return GONE;
+    if (deposit === undefined) return NO_RECORD;
     if (payTo !== recordOwner) return "ContributorMismatch";
     if (this.status !== "expired") return "PoolNotExpired";
 
@@ -137,8 +130,8 @@ export class PoolModel {
   }
 
   cancel(signer: string): Expected {
-    if (this.status === "cancelled") return GONE;
     if (signer !== this.organizer) return "UnauthorizedOrganizer";
+    if (this.status === "cancelled") return "PoolAlreadyCancelled";
     if (this.contributed > 0) return "PoolHasContributions";
 
     this.status = "cancelled";

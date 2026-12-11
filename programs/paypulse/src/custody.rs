@@ -39,7 +39,8 @@ pub fn pay_from_vault<'info>(
 /// Closes the vault if it holds nothing and sends its rent to `rent_receiver`.
 ///
 /// Tokens sent to the vault outside `contribute` are not tracked and keep it
-/// open, which costs nobody but their sender.
+/// open. Their sender loses them, and the organizer does not get the vault's
+/// rent back.
 pub fn close_vault_if_empty<'info>(
     pool: &Account<'info, Pool>,
     vault: &AccountInfo<'info>,

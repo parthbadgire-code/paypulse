@@ -5,7 +5,7 @@ use crate::constants::{POOL_SEED, VAULT_SEED};
 use crate::custody::close_vault_if_empty;
 use crate::errors::PayPulseError;
 use crate::events::PoolCancelled;
-use crate::state::Pool;
+use crate::state::{Pool, PoolStatus};
 
 #[derive(Accounts)]
 pub struct CancelPool<'info> {
@@ -14,7 +14,6 @@ pub struct CancelPool<'info> {
 
     #[account(
         mut,
-        close = organizer,
         seeds = [POOL_SEED, pool.organizer.as_ref(), &pool.pool_id.to_le_bytes()],
         bump = pool.bump,
         has_one = organizer @ PayPulseError::UnauthorizedOrganizer
@@ -33,9 +32,19 @@ pub struct CancelPool<'info> {
 }
 
 impl CancelPool<'_> {
-    /// Removes a pool nobody has paid into, whether it is still funding or
-    /// has expired empty. There is no money to move, only rent to return.
+    /// Withdraws a pool nobody has paid into, whether it is still funding or
+    /// has expired empty. There is no money to move, only the vault's rent to
+    /// return.
+    ///
+    /// The pool account is deliberately not closed. Its address is derived
+    /// from the organizer and the pool id, so closing it would let the
+    /// organizer open a pool with a different recipient, target or deadline
+    /// at an address people have already been given.
     pub fn cancel_pool(&mut self) -> Result<()> {
+        require!(
+            self.pool.status != PoolStatus::Cancelled,
+            PayPulseError::PoolAlreadyCancelled
+        );
         require!(
             self.pool.total_contributed == 0,
             PayPulseError::PoolHasContributions
@@ -47,6 +56,7 @@ impl CancelPool<'_> {
             &self.organizer,
             &self.token_program,
         )?;
+        self.pool.status = PoolStatus::Cancelled;
 
         emit!(PoolCancelled {
             pool: self.pool.key(),

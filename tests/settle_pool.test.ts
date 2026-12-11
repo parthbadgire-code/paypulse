@@ -1,7 +1,6 @@
-import { transfer } from "@solana/spl-token";
 import { expect } from "chai";
 import { travelTo } from "./support/clock";
-import { accountExists, connection, payer } from "./support/env";
+import { accountExists, connection } from "./support/env";
 import { expectError } from "./support/expect";
 import {
   expireAtDeadline,
@@ -10,7 +9,12 @@ import {
   settlePool,
   statusOf,
 } from "./support/pools";
-import { createActor, tokenBalance, usdc } from "./support/tokens";
+import {
+  createActor,
+  sendStrayUsdc,
+  tokenBalance,
+  usdc,
+} from "./support/tokens";
 
 describe("UC-04 settle_pool", () => {
   it("REQ-11: refuses settlement by a wallet that is not the recipient", async () => {
@@ -105,19 +109,22 @@ describe("UC-04 settle_pool", () => {
 
   it("REQ-36: pays the target and leaves the vault open when it holds USDC sent outside a deposit", async () => {
     const { pool } = await openPoolWithDeposits([usdc(500)]);
-    const sender = await createActor(usdc(3));
-    await transfer(
-      connection,
-      payer,
-      sender.usdcAccount,
-      pool.vault,
-      sender.keypair,
-      usdc(3),
-    );
+    await sendStrayUsdc(pool.vault, usdc(3));
 
     await settlePool(pool);
 
     expect(await tokenBalance(pool.recipient.usdcAccount)).to.equal(usdc(500));
     expect(await tokenBalance(pool.vault)).to.equal(usdc(3));
+  });
+
+  it("REQ-36: refuses to send the vault's deposit to a wallet other than the organizer", async () => {
+    const { pool } = await openPoolWithDeposits([usdc(500)]);
+
+    await expectError(
+      settlePool(pool, pool.recipient, pool.recipient.publicKey),
+      "ConstraintAddress",
+    );
+
+    expect(await tokenBalance(pool.vault)).to.equal(usdc(500));
   });
 });

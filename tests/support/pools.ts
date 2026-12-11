@@ -1,6 +1,5 @@
 import { BN } from "@coral-xyz/anchor";
 import {
-  ASSOCIATED_TOKEN_PROGRAM_ID,
   getAssociatedTokenAddressSync,
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
@@ -10,7 +9,7 @@ import { payer, program } from "./env";
 import { findContributionRecord, findPool, findVault } from "./pda";
 import { Actor, createActor, createActors, usdc, USDC_MINT } from "./tokens";
 
-export type PoolStatus = "funding" | "settled" | "expired";
+export type PoolStatus = "funding" | "settled" | "expired" | "cancelled";
 
 /** A pool that exists on chain, with what a test needs to act on it. */
 export interface PoolFixture {
@@ -18,6 +17,7 @@ export interface PoolFixture {
   vault: PublicKey;
   organizer: Actor;
   recipient: Actor;
+  poolId: BN;
   target: number;
   deadline: number;
 }
@@ -97,6 +97,7 @@ export async function openPool(
     vault: findVault(address),
     organizer,
     recipient,
+    poolId,
     target,
     deadline,
   };
@@ -144,16 +145,20 @@ export function contribute(
     .rpc();
 }
 
-/** Sends `settle_pool` signed by `signer`, paying into the signer's own token account. */
+/**
+ * Sends `settle_pool` signed by `signer`, paying into the signer's own token
+ * account. `rentReceiver` is the wallet named as the organizer.
+ */
 export function settlePool(
   pool: PoolFixture,
   signer: Actor = pool.recipient,
+  rentReceiver: PublicKey = pool.organizer.publicKey,
 ): Promise<string> {
   return program.methods
     .settlePool()
     .accountsStrict({
       recipient: signer.publicKey,
-      organizer: pool.organizer.publicKey,
+      organizer: rentReceiver,
       pool: pool.address,
       poolVault: pool.vault,
       recipientUsdc: signer.usdcAccount,
@@ -174,36 +179,53 @@ export function expirePool(
     .rpc();
 }
 
-interface RefundOptions {
+export interface RefundOptions {
   /** Who sends the transaction. Defaults to a wallet unrelated to the pool. */
   caller?: Keypair;
   /** The wallet named as the one to pay. Defaults to the record's owner. */
   payTo?: PublicKey;
+  /** The token account to pay into. Defaults to the associated one of `payTo`. */
+  payInto?: PublicKey;
+  /** The wallet named as the organizer. Defaults to the real one. */
+  rentReceiver?: PublicKey;
+  /** The record to pay out. Defaults to the one `recordOwner` has in this pool. */
+  record?: PublicKey;
+}
+
+/** Builds `claim_refund` for the contribution record of `recordOwner`. */
+export function refundOf(
+  pool: PoolFixture,
+  recordOwner: PublicKey,
+  {
+    caller = payer,
+    payTo = recordOwner,
+    payInto = getAssociatedTokenAddressSync(USDC_MINT, payTo),
+    rentReceiver = pool.organizer.publicKey,
+    record = findContributionRecord(pool.address, recordOwner),
+  }: RefundOptions = {},
+) {
+  return program.methods
+    .claimRefund()
+    .accountsStrict({
+      caller: caller.publicKey,
+      contributor: payTo,
+      organizer: rentReceiver,
+      pool: pool.address,
+      poolVault: pool.vault,
+      contributionRecord: record,
+      contributorUsdc: payInto,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .signers([caller]);
 }
 
 /** Sends `claim_refund` for the contribution record of `recordOwner`. */
 export function claimRefund(
   pool: PoolFixture,
   recordOwner: PublicKey,
-  { caller = payer, payTo = recordOwner }: RefundOptions = {},
+  options: RefundOptions = {},
 ): Promise<string> {
-  return program.methods
-    .claimRefund()
-    .accountsStrict({
-      caller: caller.publicKey,
-      contributor: payTo,
-      organizer: pool.organizer.publicKey,
-      pool: pool.address,
-      poolVault: pool.vault,
-      usdcMint: USDC_MINT,
-      contributorUsdc: getAssociatedTokenAddressSync(USDC_MINT, payTo),
-      contributionRecord: findContributionRecord(pool.address, recordOwner),
-      tokenProgram: TOKEN_PROGRAM_ID,
-      associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-      systemProgram: SystemProgram.programId,
-    })
-    .signers([caller])
-    .rpc();
+  return refundOf(pool, recordOwner, options).rpc();
 }
 
 /** Sends `cancel_pool` signed by `signer`, who claims to be the organizer. */

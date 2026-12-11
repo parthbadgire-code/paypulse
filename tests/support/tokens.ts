@@ -5,6 +5,7 @@ import {
   getAccount,
   getAssociatedTokenAddressSync,
   mintTo,
+  transfer,
 } from "@solana/spl-token";
 import {
   Keypair,
@@ -116,6 +117,25 @@ export async function createOtherToken(
     await mintTo(connection, payer, mint, account, payer, balance);
   }
   return { mint, account };
+}
+
+/**
+ * Sends USDC straight to a pool's vault from a fresh wallet, the way a
+ * confused or hostile user could. The program does not count it.
+ */
+export async function sendStrayUsdc(
+  vault: PublicKey,
+  amount: number,
+): Promise<void> {
+  const sender = await createActor(amount);
+  await transfer(
+    connection,
+    payer,
+    sender.usdcAccount,
+    vault,
+    sender.keypair,
+    amount,
+  );
 }
 
 /** Balance of a token account in base units. */

@@ -61,4 +61,7 @@ pub enum PayPulseError {
 
     #[msg("A pool that holds contributions cannot be cancelled.")]
     PoolHasContributions,
+
+    #[msg("This pool has already been cancelled.")]
+    PoolAlreadyCancelled,
 }

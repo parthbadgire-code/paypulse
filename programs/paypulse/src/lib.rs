@@ -56,7 +56,7 @@ pub mod paypulse {
         ctx.accounts.claim_refund()
     }
 
-    /// IX-06: let the organizer remove a pool nobody has paid into.
+    /// IX-06: let the organizer withdraw a pool nobody has paid into.
     pub fn cancel_pool(ctx: Context<CancelPool>) -> Result<()> {
         ctx.accounts.cancel_pool()
     }

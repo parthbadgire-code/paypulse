@@ -4,13 +4,7 @@ import { expect } from "chai";
 import { chainTime, HOUR, travelTo } from "./support/clock";
 import { connection, program } from "./support/env";
 import { expectError } from "./support/expect";
-import {
-  Expected,
-  Ledger,
-  MIN_CONTRIBUTION,
-  ModelStatus,
-  PoolModel,
-} from "./support/model";
+import { Expected, Ledger, MIN_CONTRIBUTION, PoolModel } from "./support/model";
 import {
   cancelPool,
   claimRefund,
@@ -136,7 +130,7 @@ describe("Invariants under random action sequences", () => {
       }
     }
 
-    const count = (status: ModelStatus) =>
+    const count = (status: PoolStatus) =>
       pools.filter((pool) => pool.model.status === status).length;
     console.log(
       `      seed ${SEED}: ${tally.accepted} accepted, ${tally.refused} refused ` +
@@ -150,7 +144,7 @@ describe("Invariants under random action sequences", () => {
   });
 
   function chooseAction(now: number): Action {
-    const inStatus = (status: ModelStatus) =>
+    const inStatus = (status: PoolStatus) =>
       pools.filter((pool) => pool.model.status === status);
     const funding = inStatus("funding");
     const openAction = (): Action => ({
@@ -393,11 +387,6 @@ describe("Invariants under random action sequences", () => {
         accounts[index * 2 + 1] !== null,
         `${label} vault exists`,
       ).to.equal(model.vaultOpen);
-      if (model.status === "cancelled") {
-        expect(accounts[index * 2], `${label} was removed`).to.equal(null);
-        return;
-      }
-
       const pool = program.coder.accounts.decode(
         "pool",
         accounts[index * 2]!.data,
@@ -417,10 +406,13 @@ describe("Invariants under random action sequences", () => {
         model.contributed,
       );
 
-      // REQ-26: a settled or expired pool never changes state again.
+      // REQ-26: a finished pool never changes state again. The one move
+      // left is cancelling an expired pool that nobody ever paid into.
       const previous = lastSeenStatus.get(label);
-      if (previous && previous !== "funding") {
-        expect(status, `${label} left a terminal state`).to.equal(previous);
+      const cancelledWhileEmpty =
+        previous === "expired" && status === "cancelled" && contributed === 0;
+      if (previous && previous !== "funding" && !cancelledWhileEmpty) {
+        expect(status, `${label} left a final state`).to.equal(previous);
       }
       expect(status, `${label} status`).to.equal(model.status);
       lastSeenStatus.set(label, status);

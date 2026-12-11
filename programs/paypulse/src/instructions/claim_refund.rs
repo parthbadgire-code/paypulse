@@ -1,6 +1,5 @@
 use anchor_lang::prelude::*;
-use anchor_spl::associated_token::AssociatedToken;
-use anchor_spl::token::{Mint, Token, TokenAccount};
+use anchor_spl::token::{Token, TokenAccount};
 
 use crate::constants::{CONTRIBUTION_SEED, POOL_SEED, VAULT_SEED};
 use crate::custody::{close_vault_if_empty, pay_from_vault};
@@ -11,8 +10,7 @@ use crate::state::{ContributionRecord, Pool, PoolStatus};
 #[derive(Accounts)]
 pub struct ClaimRefund<'info> {
     /// Whoever sends the refund. It can be anyone, because the money can only
-    /// go to the contributor. Pays for their token account if it is missing.
-    #[account(mut)]
+    /// go to the contributor.
     pub caller: Signer<'info>,
 
     /// CHECK: Only receives. `has_one` on the record proves it made the deposit.
@@ -38,17 +36,6 @@ pub struct ClaimRefund<'info> {
     )]
     pub pool_vault: UncheckedAccount<'info>,
 
-    #[account(address = pool.usdc_mint)]
-    pub usdc_mint: Account<'info, Mint>,
-
-    #[account(
-        init_if_needed,
-        payer = caller,
-        associated_token::mint = usdc_mint,
-        associated_token::authority = contributor
-    )]
-    pub contributor_usdc: Account<'info, TokenAccount>,
-
     // Seeded from the stored contributor, so passing one wallet's record with
     // another wallet as the destination is refused with `ContributorMismatch`.
     // Closing the record returns its rent to the contributor and makes a
@@ -66,9 +53,17 @@ pub struct ClaimRefund<'info> {
     )]
     pub contribution_record: Account<'info, ContributionRecord>,
 
+    // Any USDC account the contributor owns, not only their associated one.
+    // If that one is ever unusable, the deposit can still be returned to
+    // another account of theirs.
+    #[account(
+        mut,
+        token::mint = pool.usdc_mint,
+        token::authority = contributor
+    )]
+    pub contributor_usdc: Account<'info, TokenAccount>,
+
     pub token_program: Program<'info, Token>,
-    pub associated_token_program: Program<'info, AssociatedToken>,
-    pub system_program: Program<'info, System>,
 }
 
 impl ClaimRefund<'_> {

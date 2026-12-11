@@ -14,7 +14,7 @@
     "localnet:deploy": "solana program deploy --use-rpc --url localhost --program-id target/deploy/paypulse-keypair.json target/deploy/paypulse.so",
     "anchor:test": "anchor build && yarn localnet:deploy && anchor test --skip-local-validator --skip-build --skip-deploy",
     "format": "cargo fmt --all && prettier --write \"tests/**/*.ts\" \"app/src/**/*.{ts,tsx,css}\"",
-    "lint": "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && prettier --check \"tests/**/*.ts\" \"app/src/**/*.{ts,tsx,css}\"",
+    "lint": "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo clippy --all-targets --features devnet -- -D warnings && prettier --check \"tests/**/*.ts\" \"app/src/**/*.{ts,tsx,css}\"",
     "dev": "yarn --cwd app dev",
     "build": "yarn --cwd app build",
     "app:lint": "yarn --cwd app lint && yarn --cwd app typecheck"
