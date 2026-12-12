@@ -1,5 +1,9 @@
 import { EventParser, type IdlEvents } from "@coral-xyz/anchor";
-import type { PublicKey } from "@solana/web3.js";
+import type {
+  Connection,
+  PublicKey,
+  VersionedTransactionResponse,
+} from "@solana/web3.js";
 import type { PaypulseProgram } from "./client";
 import type { Paypulse } from "./idl/paypulse";
 
@@ -24,6 +28,13 @@ export type PoolActivity = PoolEvent & {
 /** Most pools finish well inside this many transactions. */
 const SIGNATURE_LIMIT = 200;
 
+/** Concurrent `getTransaction` calls per wave, gentle enough for public RPCs. */
+const FETCH_CHUNK_SIZE = 10;
+const MAX_CACHED_TRANSACTIONS = 1_000;
+
+/** Confirmed transactions are immutable, so each signature is fetched at most once per RPC. */
+const transactionCache = new Map<string, VersionedTransactionResponse>();
+
 /** A pool's history, oldest first. */
 export async function fetchPoolActivity(
   program: PaypulseProgram,
@@ -35,12 +46,9 @@ export async function fetchPoolActivity(
   });
   const succeeded = signatures.filter((entry) => entry.err === null).reverse();
 
-  const transactions = await Promise.all(
-    succeeded.map((entry) =>
-      connection.getTransaction(entry.signature, {
-        maxSupportedTransactionVersion: 0,
-      }),
-    ),
+  const transactions = await fetchTransactions(
+    connection,
+    succeeded.map((entry) => entry.signature),
   );
 
   const parser = new EventParser(program.programId, program.coder);
@@ -58,6 +66,51 @@ export async function fetchPoolActivity(
         time,
       }));
   });
+}
+
+async function fetchTransactions(
+  connection: Connection,
+  signatures: string[],
+): Promise<(VersionedTransactionResponse | null)[]> {
+  const missing = signatures.filter(
+    (signature) => !transactionCache.has(cacheKey(connection, signature)),
+  );
+
+  for (let start = 0; start < missing.length; start += FETCH_CHUNK_SIZE) {
+    const chunk = missing.slice(start, start + FETCH_CHUNK_SIZE);
+    const fetched = await Promise.all(
+      chunk.map((signature) =>
+        connection.getTransaction(signature, {
+          maxSupportedTransactionVersion: 0,
+        }),
+      ),
+    );
+    fetched.forEach((transaction, index) => {
+      if (transaction)
+        rememberTransaction(connection, chunk[index], transaction);
+    });
+  }
+
+  return signatures.map(
+    (signature) =>
+      transactionCache.get(cacheKey(connection, signature)) ?? null,
+  );
+}
+
+function cacheKey(connection: Connection, signature: string): string {
+  return `${connection.rpcEndpoint}:${signature}`;
+}
+
+function rememberTransaction(
+  connection: Connection,
+  signature: string,
+  transaction: VersionedTransactionResponse,
+): void {
+  if (transactionCache.size >= MAX_CACHED_TRANSACTIONS) {
+    const oldest = transactionCache.keys().next().value;
+    if (oldest !== undefined) transactionCache.delete(oldest);
+  }
+  transactionCache.set(cacheKey(connection, signature), transaction);
 }
 
 function toPoolEvent(name: EventName, data: unknown): PoolEvent {

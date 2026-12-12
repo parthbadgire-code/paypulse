@@ -9,6 +9,8 @@ import {
 import { formatUsdc, parseUsdc } from "./usdc";
 
 const HOUR = 60 * 60;
+/** Largest base-unit amount an on-chain `u64` field can store. */
+export const MAX_U64 = (1n << 64n) - 1n;
 
 /** Ways to say when a pool closes. `custom` reads the date and time field. */
 export const CLOSING_CHOICES = [
@@ -64,7 +66,9 @@ export function toPoolTerms(
   const recipient = parseAddress(values.recipient);
   const closes = closingTime(values, context.deviceNow);
   const title = values.title.trim();
-  if (!title || !target || !recipient || closes === null) return null;
+  if (!title || !target || target > MAX_U64 || !recipient || closes === null) {
+    return null;
+  }
 
   return {
     title,
@@ -100,6 +104,9 @@ export function validateTarget(text: string): true | string {
   const amount = parseUsdc(text);
   if (amount === null || amount === 0n) {
     return "Enter an amount above zero, such as 1200 or 49.50.";
+  }
+  if (amount > MAX_U64) {
+    return "That amount is too large for a pool.";
   }
   return true;
 }

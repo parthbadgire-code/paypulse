@@ -23,6 +23,7 @@ export function useChainNow(): number {
   const [device, setDevice] = useState(deviceSeconds);
 
   useEffect(() => {
+    setDevice(deviceSeconds());
     const timer = setInterval(() => setDevice(deviceSeconds()), 1000);
     return () => clearInterval(timer);
   }, []);

@@ -49,13 +49,24 @@ export function WalletMenu({ address }: { address: PublicKey }) {
             <CopyIcon />
             Copy address
           </DropdownMenuItem>
-          {cluster.isLocal && (
+          {cluster.isLocal ? (
             <DropdownMenuItem
               disabled={testFunds.isPending}
               onSelect={() => testFunds.mutate()}
             >
               <DropletsIcon />
               Get 1,000 test USDC
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem asChild>
+              <a
+                href="https://faucet.circle.com/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <DropletsIcon />
+                Get devnet USDC
+              </a>
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onSelect={() => disconnect()}>

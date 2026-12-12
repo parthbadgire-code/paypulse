@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useWatch } from "react-hook-form";
 import { PoolCard } from "@/components/pool/pool-card";
 import { createPool } from "@/content/create";
@@ -14,8 +15,16 @@ const { beforeYouSign } = createPool;
 /** The pool as contributors will see it, updated as the form is filled in. */
 export function PoolPreview() {
   const values = useWatch<PoolFormValues>() as PoolFormValues;
+  const [deviceNow, setDeviceNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    setDeviceNow(deviceSeconds());
+    const timer = setInterval(() => setDeviceNow(deviceSeconds()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
   const recipient = parseAddress(values.recipient);
-  const closes = closingTime(values, deviceSeconds());
+  const closes = deviceNow === null ? null : closingTime(values, deviceNow);
 
   return (
     <aside className="flex flex-col gap-5 lg:sticky lg:top-36 lg:self-start">

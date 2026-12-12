@@ -5,6 +5,7 @@ import {
   toPoolTerms,
   validateContribution,
   validateNote,
+  validateTarget,
   validateTitle,
 } from "./pool-form";
 import { wallet } from "./program/testing";
@@ -75,6 +76,18 @@ describe("validateTitle", () => {
   });
 });
 
+describe("validateTarget", () => {
+  it("accepts a positive USDC target", () => {
+    expect(validateTarget("1200")).toBe(true);
+    expect(validateTarget("49.50")).toBe(true);
+  });
+
+  it("refuses zero or amounts above u64::MAX", () => {
+    expect(validateTarget("0")).toContain("above zero");
+    expect(validateTarget("18446744073710")).toContain("too large");
+  });
+});
+
 describe("closingTime", () => {
   it("adds the chosen span to the device's clock", () => {
     expect(closingTime({ closes: "hour", customTime: "" }, 1000)).toBe(4600);
@@ -116,6 +129,9 @@ describe("toPoolTerms", () => {
   it("is not ready while a field is missing or unreadable", () => {
     expect(toPoolTerms({ ...complete, title: " " }, context)).toBeNull();
     expect(toPoolTerms({ ...complete, target: "0" }, context)).toBeNull();
+    expect(
+      toPoolTerms({ ...complete, target: "18446744073710" }, context),
+    ).toBeNull();
     expect(toPoolTerms({ ...complete, recipient: "nope" }, context)).toBeNull();
   });
 });
