@@ -12,6 +12,7 @@
     "idl:sync": "cp target/idl/paypulse.json target/types/paypulse.ts app/src/lib/program/idl/",
     "localnet": "surfpool start --no-tui --no-deploy",
     "localnet:deploy": "solana program deploy --use-rpc --url localhost --program-id target/deploy/paypulse-keypair.json target/deploy/paypulse.so",
+    "devnet:deploy": "cargo-build-sbf --arch v3 --features devnet --manifest-path programs/paypulse/Cargo.toml --sbf-out-dir target/deploy && solana program deploy --url devnet --with-compute-unit-price 50000 --max-sign-attempts 30 --program-id target/deploy/paypulse-keypair.json target/deploy/paypulse.so",
     "anchor:test": "anchor build && yarn localnet:deploy && anchor test --skip-local-validator --skip-build --skip-deploy",
     "format": "cargo fmt --all && prettier --write \"tests/**/*.ts\" \"app/src/**/*.{ts,tsx,css}\"",
     "lint": "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo clippy --all-targets --features devnet -- -D warnings && prettier --check \"tests/**/*.ts\" \"app/src/**/*.{ts,tsx,css}\"",

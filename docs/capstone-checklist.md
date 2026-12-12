@@ -16,7 +16,7 @@ Submission deadline: ____________ (fill in)
 - [x] 96 program tests passing on Surfpool, including the random-action invariant test
 - [x] Two independent reviews of the program; findings fixed or listed as known limitations
 - [x] App: create, contribute, collect, expire and refund, cancel, close record, share
-- [x] 78 unit tests for the app, and CI on every pull request
+- [x] 80 unit tests for the app, and CI on every pull request
 - [x] README: specification, requirements table, security model, known limitations
 - [x] Everything merged into `main`
 
@@ -26,30 +26,38 @@ Submission deadline: ____________ (fill in)
 
 Parth is doing the deployment and the devnet work, and needs these first.
 
-- [ ] Send `target/deploy/paypulse-keypair.json` privately. It is not in git,
+- [x] Send `target/deploy/paypulse-keypair.json` privately. It is not in git,
       and the program id `ESojaci83vnvNHYboJEuE2RPnZneC9yX6q7zMUPDuF1n`
       belongs to it. Never paste it in a public channel or commit it.
-- [ ] Ask Parth to read the rules added in PR #2 before presenting
+- [x] Ask Parth to read the rules added in PR #2 before presenting
       them: USDC only, 1 USDC minimum, 7 day grace period, cancel, burning of
       stray tokens, refund destination.
-- [ ] Agree who holds the program's upgrade authority on devnet (the wallet
-      that deploys).
+- [x] Agree who holds the program's upgrade authority on devnet (the wallet
+      that deploys): `D9fczUrphgPgJckAAVz7cgWBNmLgvUj364nS8tCK9SAJ` (Parth's deploy wallet).
 
 ---
 
 ## 3. Devnet deployment (owner: Parth)
 
-- [ ] Pull `main` and place the program keypair at `target/deploy/paypulse-keypair.json`
-- [ ] Deploy wallet holds enough devnet SOL. The program is about 348 KB:
+- [x] Pull `main` and place the program keypair at `target/deploy/paypulse-keypair.json`
+- [x] Deploy wallet holds enough devnet SOL. The program is about 348 KB:
       about 0.9 SOL of rent, and about 1.8 SOL must be in the wallet while the
       deploy runs. Have 3 SOL to be safe.
-- [ ] Build **with the devnet feature**, otherwise the program only accepts
+- [x] Build **with the devnet feature**, otherwise the program only accepts
       mainnet USDC and every pool creation fails with `UnsupportedMint`:
-      `anchor build -- --features devnet`
-- [ ] Deploy to devnet with the program keypair
-- [ ] Confirm on the explorer that the program exists at the expected id
-- [ ] Optional: publish the IDL on chain so explorers decode the instructions
-- [ ] Do not run `yarn anchor:test` between the devnet build and the deploy.
+      `cargo-build-sbf --arch v3 --features devnet --manifest-path programs/paypulse/Cargo.toml --sbf-out-dir target/deploy`
+      (Solana CLI 4.1+ / platform-tools v1.54; Devnet requires SBPFv3 `e_machine: 247, e_flags: 0x3`)
+- [x] Deploy to devnet with the program keypair (now scripted as `yarn devnet:deploy`):
+      - **Program ID:** `ESojaci83vnvNHYboJEuE2RPnZneC9yX6q7zMUPDuF1n`
+      - **ProgramData:** `DX66yWiN27HwTd4frNR22NFXCHWzpzrvnxGbqESuGauL` (`324,808` bytes, `0.836826075 SOL` rent)
+      - **Upgrade Authority:** `D9fczUrphgPgJckAAVz7cgWBNmLgvUj364nS8tCK9SAJ`
+      - **Deployed Slot:** `532078934`
+      - **Deploy Tx Signature:** `5yrMCW8s21fm7CmQXyuycxATpMic2KbuxycTiE1g34iNSCMnKhLMWm3GRN5BwHNFvgxdYDXribFazpzpa6ktwmjD`
+- [x] Confirm on the explorer that the program exists at the expected id:
+      https://explorer.solana.com/address/ESojaci83vnvNHYboJEuE2RPnZneC9yX6q7zMUPDuF1n?cluster=devnet
+- [x] Optional: publish the IDL on chain so explorers decode the instructions
+      (`anchor idl init` → metadata account `7txoLgrR6t7Da7a3EHFH2q3bojoxNzMrocuf5LSmhUuv`)
+- [x] Do not run `yarn anchor:test` between the devnet build and the deploy.
       It rebuilds the default (mainnet USDC) binary over the devnet one.
 
 ---
@@ -109,7 +117,7 @@ None of this has been seen on a real device.
 - [ ] Add the steps that are missing today, written from what actually worked:
       the devnet deploy command, where devnet SOL and USDC come from, how to
       host the app, how to redeploy after a change
-- [ ] Optional: a `yarn devnet:deploy` script next to `yarn localnet:deploy`
+- [x] Optional: a `yarn devnet:deploy` script next to `yarn localnet:deploy`
 - [ ] Screenshots of the app in the README
 - [ ] Decide whether `docs/gaps-and-decisions.md` and this file are committed
       or stay local
