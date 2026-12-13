@@ -1,12 +1,21 @@
 # PayPulse capstone checklist
 
 What is left before submission, and who does it. Written 2026-12-12, after
-PR #2 was merged into `main`.
+PR #2 was merged into `main`. Updated 2026-12-13 against the capstone brief.
 
-Submission deadline: ____________ (fill in)
+**Demo days: Tuesday 15 and Wednesday 16 December 2026.**
 
-> Sections 5 to 7 are based on what a capstone submission usually asks for.
-> Check them against the cohort's own submission form.
+## What the brief requires
+
+| Requirement | Status |
+|---|---|
+| Program deployed to devnet | Done (section 3) |
+| Devnet Program ID in the README | Done |
+| Specification and architecture diagrams in the README | Done |
+| A complete set of tests passing **on devnet** | **Missing** (section 4) |
+| A screenshot of the passing tests in the README | **Missing** (section 4) |
+| Presentation under 5 minutes, with a demo of the devnet tests passing | Not started (section 9) |
+| Individual reflection, one per team member | Not started (section 9) |
 
 ---
 
@@ -62,9 +71,32 @@ Parth is doing the deployment and the devnet work, and needs these first.
 
 ---
 
-## 4. Devnet testing with real wallets (owner: Parth, ideally both)
+## 4. Devnet test suite and screenshot (owner: to agree) — required by the brief
 
-Devnet has no time travel, so plan the deadlines.
+The 96 program tests run only on a local Surfpool validator: they move the
+clock and create USDC, and devnet allows neither. The brief asks for tests
+passing on devnet, so a second, smaller suite is needed.
+
+- [ ] A wallet with devnet SOL and about 10 devnet USDC from
+      [faucet.circle.com](https://faucet.circle.com) to fund the tests
+- [ ] Devnet suite: every instruction once against the deployed program, with
+      real deadlines a few seconds ahead and a small amount of USDC that is
+      sent back after each test
+- [ ] The refusals that need no clock: wrong recipient, below 1 USDC, over the
+      target, a token other than USDC, a refund aimed at the wrong wallet
+- [ ] A `yarn` script that runs it, and a section in the development guide
+- [ ] Screenshot of the suite passing, in the README
+- [ ] Recording of the suite passing, for demo day
+- [ ] State in the README that the 7 day grace period is covered by the local
+      suite only, because devnet's clock cannot be moved
+
+---
+
+## 5. Devnet testing by hand, with real wallets (owner: Parth, ideally both)
+
+Devnet has no time travel, so plan the deadlines. One pool exists on devnet
+so far (3 of 600 USDC, with a placeholder title). Pools cannot be deleted, so
+it will stay in the app's list: give demo pools real titles.
 
 - [ ] Get devnet USDC from Circle's faucet (devnet mint
       `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) into two or three wallets
@@ -84,19 +116,20 @@ Devnet has no time travel, so plan the deadlines.
 
 ---
 
-## 5. Hosting the app (owner: Parth)
+## 6. Hosting the app (owner: Parth)
 
-- [ ] Deploy `app/` to a host (Vercel is the simplest for Next.js). The repo
-      is a yarn workspace with the lockfile at the root, so the project root
-      is `app` with files outside it included.
-- [ ] Set `NEXT_PUBLIC_SOLANA_CLUSTER=devnet`
-- [ ] Set `NEXT_PUBLIC_SITE_URL` to the live address, so shared links show a preview
+- [x] Deploy `app/` to a host: live at https://paypulse-solana.vercel.app
+- [x] Set `NEXT_PUBLIC_SOLANA_CLUSTER=devnet` (the live site talks to devnet)
+- [ ] Confirm `NEXT_PUBLIC_SITE_URL` is set to the live address, so shared
+      links show their preview image
 - [ ] Optional: `NEXT_PUBLIC_RPC_URL` if the public devnet RPC is slow or rate limited
-- [ ] Open the live site and repeat one pool from section 4 on it
+- [ ] Open the live site and run one whole pool from section 5 on it
+- [ ] Parth to confirm the hosting steps in `docs/DEVELOPMENT.md` match how
+      the Vercel project is set up
 
 ---
 
-## 6. Phone check (owner: either)
+## 7. Phone check (owner: either)
 
 None of this has been seen on a real device.
 
@@ -108,30 +141,40 @@ None of this has been seen on a real device.
 
 ---
 
-## 7. README and repository (owner: Sidharth, once sections 3 to 5 are done)
+## 8. README and repository (owner: Sidharth)
 
-- [ ] Status line: replace "Not yet deployed to devnet" with the deployment
-- [ ] Program ID with an explorer link (devnet)
-- [ ] Live app URL
-- [ ] Example transactions from section 4, one per instruction
-- [ ] Add the steps that are missing today, written from what actually worked:
-      the devnet deploy command, where devnet SOL and USDC come from, how to
-      host the app, how to redeploy after a change
+- [x] Status line: replace "Not yet deployed to devnet" with the deployment
+- [x] Program ID with an explorer link (devnet)
+- [x] Live app URL
+- [x] Shorter README: reference detail moved to `docs/SPECIFICATION.md`,
+      `docs/SECURITY.md` and `docs/DEVELOPMENT.md`, diagrams redrawn
+- [x] Add the steps that were missing: the devnet deploy command, where
+      devnet SOL and USDC come from, how to host the app, how to redeploy
+      after a change
+- [ ] Screenshot of the passing devnet tests (from section 4)
+- [ ] Example transactions from section 5, one per instruction
 - [x] Optional: a `yarn devnet:deploy` script next to `yarn localnet:deploy`
 - [ ] Screenshots of the app in the README
-- [ ] Decide whether `docs/gaps-and-decisions.md` and this file are committed
-      or stay local
-- [ ] Delete the merged remote branch `feat/close-the-gaps`
+- [x] This file is committed
+- [ ] Decide whether `docs/gaps-and-decisions.md` is committed or stays local
+- [ ] Delete the merged remote branches `feat/close-the-gaps` and
+      `feat/program-and-app`
 
 ---
 
-## 8. Submission material (owner: both)
+## 9. Presentation and submission (owner: both)
 
-- [ ] Demo video: one pool that pays out, one that refunds, and the point of
-      the product (nobody holds the money)
-- [ ] Pitch or slides, if the form asks for them
-- [ ] Repository link, Program ID, live URL and video link in the form
-- [ ] Both names on the submission, matching the README
+From the brief: each team presents live in under 5 minutes, and every member
+contributes to preparing it, though not everyone has to speak.
+
+- [ ] Presentation under 5 minutes: the problem, the solution, then the demo
+- [ ] At most 5 slides, or the live app in their place
+- [ ] Demo of the devnet tests passing. A recording is allowed and safer.
+- [ ] Rehearse once with a timer, and have the screen ready to share
+- [ ] Submit the link to the GitHub repository once sections 4 and 8 are done
+- [ ] Individual reflection (Google Doc or PDF), one each, on your own
+      contribution: Sidharth
+- [ ] Individual reflection: Parth
 - [ ] Be ready for these questions:
   - Why can anyone send a refund? (The record fixes who is paid.)
   - What if the recipient never collects? (Refundable 7 days after the deadline.)
@@ -141,7 +184,7 @@ None of this has been seen on a real device.
 
 ---
 
-## 9. Not needed for submission
+## 10. Not needed for submission
 
 Already listed as limitations or out of scope in the README.
 
