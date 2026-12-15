@@ -6,7 +6,8 @@ import {
 import { Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
 import { chainTime, DAY, travelTo } from "./clock";
 import { payer, program } from "./env";
-import { findContributionRecord, findPool, findVault } from "./pda";
+import { ensureMember, GroupFixture, openGroup } from "./groups";
+import { findContributionRecord, findMember, findPool, findVault } from "./pda";
 import { Actor, createActor, createActors, usdc, USDC_MINT } from "./tokens";
 
 export type PoolStatus = "funding" | "settled" | "expired" | "cancelled";
@@ -14,6 +15,7 @@ export type PoolStatus = "funding" | "settled" | "expired" | "cancelled";
 /** A pool that exists on chain, with what a test needs to act on it. */
 export interface PoolFixture {
   address: PublicKey;
+  group: GroupFixture;
   vault: PublicKey;
   organizer: Actor;
   recipient: Actor;
@@ -24,6 +26,8 @@ export interface PoolFixture {
 
 export interface CreatePoolParams {
   organizer: Actor;
+  /** Account named as the organizer's membership. Defaults to one in a new group. */
+  membership?: PublicKey;
   recipient: PublicKey;
   /** Defaults to USDC, the only mint the program accepts. */
   mint?: PublicKey;
@@ -37,6 +41,8 @@ export interface CreatePoolParams {
 export const DEFAULT_TITLE = "Lisbon villa";
 
 export interface OpenPoolOptions {
+  /** Defaults to a new group created by the organizer. */
+  group?: GroupFixture;
   organizer?: Actor;
   recipient?: Actor;
   poolId?: BN;
@@ -47,9 +53,15 @@ export interface OpenPoolOptions {
   title?: string;
 }
 
-/** Sends `create_pool` exactly as given, without waiting on any defaults. */
-export function createPool(params: CreatePoolParams): Promise<string> {
+/** Sends `create_pool` with the terms exactly as given. */
+export async function createPool(params: CreatePoolParams): Promise<string> {
   const pool = findPool(params.organizer.publicKey, params.poolId);
+  const membership =
+    params.membership ??
+    findMember(
+      (await openGroup(params.organizer)).address,
+      params.organizer.publicKey,
+    );
 
   return program.methods
     .createPool(
@@ -60,6 +72,7 @@ export function createPool(params: CreatePoolParams): Promise<string> {
     )
     .accountsStrict({
       organizer: params.organizer.publicKey,
+      membership,
       recipient: params.recipient,
       usdcMint: params.mint ?? USDC_MINT,
       pool,
@@ -71,11 +84,16 @@ export function createPool(params: CreatePoolParams): Promise<string> {
     .rpc();
 }
 
-/** Creates a pool, with a fresh organizer and recipient unless given. */
+/**
+ * Creates a pool, with a fresh recipient unless given. The organizer defaults
+ * to the group's creator.
+ */
 export async function openPool(
   options: OpenPoolOptions = {},
 ): Promise<PoolFixture> {
-  const organizer = options.organizer ?? (await createActor());
+  const organizer =
+    options.organizer ?? options.group?.creator ?? (await createActor());
+  const group = options.group ?? (await openGroup(organizer));
   const recipient = options.recipient ?? (await createActor());
   const poolId = options.poolId ?? new BN(1);
   const target = options.target ?? usdc(500);
@@ -84,6 +102,7 @@ export async function openPool(
 
   await createPool({
     organizer,
+    membership: findMember(group.address, organizer.publicKey),
     recipient: recipient.publicKey,
     poolId,
     target,
@@ -94,6 +113,7 @@ export async function openPool(
   const address = findPool(organizer.publicKey, poolId);
   return {
     address,
+    group,
     vault: findVault(address),
     organizer,
     recipient,
@@ -120,10 +140,31 @@ export async function openPoolWithDeposits(
   return { pool, contributors };
 }
 
-export function contribute(
+/** Deposits into a pool, joining its group first if the wallet has not. */
+export async function contribute(
   pool: PoolFixture,
   contributor: Actor,
   amount: number,
+  contributorUsdc: PublicKey = contributor.usdcAccount,
+  note = "",
+): Promise<string> {
+  await ensureMember(pool.group, contributor);
+  return depositAs(
+    pool,
+    contributor,
+    amount,
+    findMember(pool.group.address, contributor.publicKey),
+    contributorUsdc,
+    note,
+  );
+}
+
+/** Sends `contribute` naming `membership` as the proof of belonging. */
+export function depositAs(
+  pool: PoolFixture,
+  contributor: Actor,
+  amount: number,
+  membership: PublicKey,
   contributorUsdc: PublicKey = contributor.usdcAccount,
   note = "",
 ): Promise<string> {
@@ -132,6 +173,7 @@ export function contribute(
     .accountsStrict({
       contributor: contributor.publicKey,
       pool: pool.address,
+      membership,
       poolVault: pool.vault,
       contributorUsdc,
       contributionRecord: findContributionRecord(

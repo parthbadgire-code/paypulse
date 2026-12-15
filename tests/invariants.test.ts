@@ -4,6 +4,7 @@ import { expect } from "chai";
 import { chainTime, HOUR, travelTo } from "./support/clock";
 import { connection, program } from "./support/env";
 import { expectError } from "./support/expect";
+import { ensureMember, GroupFixture, openGroup } from "./support/groups";
 import { Expected, Ledger, MIN_CONTRIBUTION, PoolModel } from "./support/model";
 import {
   cancelPool,
@@ -95,6 +96,7 @@ describe("Invariants under random action sequences", () => {
   const lastSeenStatus = new Map<string, PoolStatus>();
   const tally = { accepted: 0, refused: 0, organizerAttemptsRefused: 0 };
 
+  let group: GroupFixture;
   let organizer: Wallet;
   let recipient: Wallet;
   let contributors: Wallet[];
@@ -115,9 +117,11 @@ describe("Invariants under random action sequences", () => {
       actor,
     }));
     wallets = [organizer, recipient, ...contributors];
+    group = await openGroup(organizer.actor);
 
     for (const contributor of contributors) {
       ledger.set(address(contributor), CONTRIBUTOR_BALANCE);
+      await ensureMember(group, contributor.actor);
     }
   });
 
@@ -315,6 +319,7 @@ describe("Invariants under random action sequences", () => {
     switch (action.kind) {
       case "open": {
         const fixture = await openPool({
+          group,
           organizer: organizer.actor,
           recipient: recipient.actor,
           poolId: new BN(pools.length + 1),
