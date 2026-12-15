@@ -21,13 +21,13 @@ PR #2 was merged into `main`. Updated 2026-12-13 against the capstone brief.
 
 ## 1. Done
 
-- [x] Program: 7 instructions (IX-01 to IX-07), 45 requirements, errors 6000 to 6022
-- [x] 96 program tests passing on Surfpool, including the random-action invariant test
+- [x] Program: 10 instructions (IX-01 to IX-10), 52 requirements, errors 6000 to 6027
+- [x] 117 program tests passing on Surfpool, including the random-action invariant test
 - [x] Two independent reviews of the program; findings fixed or listed as known limitations
-- [x] App: create, contribute, collect, expire and refund, cancel, close record, share
-- [x] 80 unit tests for the app, and CI on every pull request
+- [x] App: groups and invite links, create, contribute, collect, expire and refund, cancel, close record, share
+- [x] 94 unit tests for the app, and CI on every pull request
 - [x] README: specification, requirements table, security model, known limitations
-- [x] Everything merged into `main`
+- [ ] Groups merged into `main`, together with the devnet upgrade in section 3
 
 ---
 
@@ -68,12 +68,14 @@ Parth is doing the deployment and the devnet work, and needs these first.
       (`anchor idl init` → metadata account `7txoLgrR6t7Da7a3EHFH2q3bojoxNzMrocuf5LSmhUuv`)
 - [x] Do not run `yarn anchor:test` between the devnet build and the deploy.
       It rebuilds the default (mainnet USDC) binary over the devnet one.
+- [ ] Upgrade devnet to the version with groups, and release the app right
+      after. Steps in [upgrading to groups](DEVELOPMENT.md#upgrading-to-groups)
 
 ---
 
 ## 4. Devnet test suite and screenshot (owner: to agree) — required by the brief
 
-The 96 program tests run only on a local Surfpool validator: they move the
+The 117 program tests run only on a local Surfpool validator: they move the
 clock and create USDC, and devnet allows neither. The brief asks for tests
 passing on devnet, so a second, smaller suite is needed.
 

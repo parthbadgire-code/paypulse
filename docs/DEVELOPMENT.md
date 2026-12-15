@@ -155,6 +155,22 @@ Notes:
 - After a change to the program's interface, run `yarn idl:sync` and redeploy
   the app, so both sides agree on the accounts each instruction takes.
 
+### Upgrading to groups
+
+Groups add a field to every pool, so the program that has them cannot read
+pools opened before it. Those pools stay on chain but can no longer be settled,
+expired or refunded.
+
+1. Check every pool on devnet. **Settle or refund any that still holds USDC
+   before the upgrade**: afterwards that USDC is locked.
+2. Run `yarn devnet:deploy` with the upgrade authority's wallet. The new
+   program is larger, so the wallet needs SOL for the extra rent as well.
+3. Upgrade the published IDL, as above.
+4. Release the app straight after. The old app cannot open pools or pay in on
+   the new program, and the new app cannot on the old one.
+
+The app leaves pools from before the upgrade out of its lists.
+
 ## Run the frontend against devnet
 Copy `app/.env.example` to `app/.env.local` and set:
 ```bash
@@ -222,6 +238,8 @@ paypulse/
 │   ├── errors.rs               # Custom error codes
 │   ├── events.rs               # Events for pool state changes and payments
 │   ├── state/
+│   │   ├── group.rs            # Group account, with its invite key
+│   │   ├── member.rs           # Proof that a wallet is in a group
 │   │   ├── pool.rs             # Pool account & PoolStatus enum
 │   │   └── contribution_record.rs
 │   └── instructions/
@@ -231,7 +249,10 @@ paypulse/
 │       ├── expire_pool.rs      # IX-04: Mark a pool expired
 │       ├── claim_refund.rs     # IX-05: Refund a contributor's deposit
 │       ├── cancel_pool.rs      # IX-06: Withdraw a pool nobody paid into
-│       └── close_record.rs     # IX-07: Reclaim a record's rent after a payout
+│       ├── close_record.rs     # IX-07: Reclaim a record's rent after a payout
+│       ├── create_group.rs     # IX-08: Make a group
+│       ├── join_group.rs       # IX-09: Join with the invite key
+│       └── reset_invite.rs     # IX-10: Replace the invite key
 ├── tests/
 │   ├── create_pool.test.ts     # REQ-01..03, 28..30
 │   ├── contribute.test.ts      # REQ-04..10, 31..33
@@ -240,11 +261,12 @@ paypulse/
 │   ├── claim_refund.test.ts    # REQ-20..24, 34..36, 41, 42, 45
 │   ├── cancel_pool.test.ts     # REQ-37..40, 42
 │   ├── close_record.test.ts    # REQ-43, 44
+│   ├── groups.test.ts          # REQ-46..52
 │   ├── invariants.test.ts      # REQ-25..27, 42, randomized against a reference model
 │   └── support/                # Clock travel, USDC funding, pool helpers, model
 ├── app/                        # Next.js 15 frontend (React 19, Tailwind 4, shadcn/ui)
 │   └── src/
-│       ├── app/                # Routes: landing, /pools, /create, /pool/[address]
+│       ├── app/                # Routes: landing, /groups, /group/[address], /pools, /create, /pool/[address]
 │       ├── components/         # ui (shadcn), chat, pool, landing and one folder per screen
 │       ├── config/             # Cluster (localnet or devnet), site and test wallets
 │       ├── content/            # All copy and example conversations
