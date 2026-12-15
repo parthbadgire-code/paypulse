@@ -1,6 +1,7 @@
 "use client";
 
 import { useForm } from "react-hook-form";
+import { AnimatedUsdc } from "@/components/motion/animated-usdc";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -135,7 +136,7 @@ export function ContributeForm({
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm">
         <span className="amount">
-          Your wallet holds {formatUsdc(balance)} USDC
+          Your wallet holds <AnimatedUsdc amount={balance} /> USDC
         </span>
         {cluster.isLocal ? (
           <Button

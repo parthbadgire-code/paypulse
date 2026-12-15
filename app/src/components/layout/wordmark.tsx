@@ -11,7 +11,7 @@ export function Wordmark() {
       {site.name}
       <span
         aria-hidden
-        className="size-2 rounded-full bg-primary motion-safe:animate-beat"
+        className="size-2 rounded-full bg-primary motion-safe:animate-beat max-[22rem]:hidden"
       />
     </Link>
   );

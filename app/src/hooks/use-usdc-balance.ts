@@ -6,7 +6,7 @@ import {
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useQuery } from "@tanstack/react-query";
 import { cluster } from "@/config/cluster";
-import { queryKeys } from "@/lib/query-keys";
+import { BALANCE_REFRESH_MS, queryKeys } from "@/lib/query-keys";
 
 /** The connected wallet's USDC in base units. */
 export function useUsdcBalance() {
@@ -16,6 +16,7 @@ export function useUsdcBalance() {
   return useQuery({
     queryKey: publicKey ? queryKeys.usdcBalance(publicKey) : [],
     enabled: publicKey !== null,
+    refetchInterval: BALANCE_REFRESH_MS,
     queryFn: async () => {
       const address = getAssociatedTokenAddressSync(
         cluster.usdcMint,

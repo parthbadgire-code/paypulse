@@ -1,5 +1,8 @@
 import type { PublicKey } from "@solana/web3.js";
 
+/** How often balances are read again, to catch money arriving from elsewhere. */
+export const BALANCE_REFRESH_MS = 15_000;
+
 /** Every pool-specific query lives under `pool(address)`, so one invalidation refreshes them all. */
 export const queryKeys = {
   clockOffset: ["clock-offset"] as const,
@@ -16,6 +19,7 @@ export const queryKeys = {
   isMember: (group: PublicKey, wallet: PublicKey) =>
     [...queryKeys.group(group), "member", wallet.toBase58()] as const,
   groupsOf: (wallet: PublicKey) => ["groups-of", wallet.toBase58()] as const,
+  solBalance: (owner: PublicKey) => ["sol-balance", owner.toBase58()] as const,
   usdcBalance: (owner: PublicKey) =>
     ["usdc-balance", owner.toBase58()] as const,
 };

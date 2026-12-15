@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChatAvatar } from "@/components/chat/chat-avatar";
+import { AnimatedUsdc } from "@/components/motion/animated-usdc";
 import { PoolProgress } from "@/components/pool/pool-progress";
 import { PoolStatusBadge } from "@/components/pool/pool-status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -59,8 +60,8 @@ export function PoolRow({
         />
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground">
           <span className="amount">
-            {formatUsdc(pool.raised)} of {formatUsdc(pool.target)} USDC to{" "}
-            {shortAddress(pool.recipient)}
+            <AnimatedUsdc amount={pool.raised} /> of {formatUsdc(pool.target)}{" "}
+            USDC to {shortAddress(pool.recipient)}
             {phase === "open" && ` · ${formatDuration(secondsLeft)} left`}
           </span>
           <span className="flex gap-1.5">

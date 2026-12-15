@@ -4,6 +4,7 @@ import {
   UserMultiple02Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import NumberFlow from "@number-flow/react";
 import type { ReactNode } from "react";
 import type { Pool } from "@/lib/program/pool";
 
@@ -22,15 +23,19 @@ export function GroupStats({
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
       {members !== undefined && (
         <Stat icon={UserMultiple02Icon}>
-          {members}
+          <NumberFlow value={members} />
           {/* The icon says it where three words do not fit on one line. */}
           <span className="max-sm:sr-only">
             {members === 1 ? " member" : " members"}
           </span>
         </Stat>
       )}
-      <Stat icon={SquareUnlock02Icon}>{open} open</Stat>
-      <Stat icon={SquareLock02Icon}>{pools.length - open} closed</Stat>
+      <Stat icon={SquareUnlock02Icon}>
+        <NumberFlow value={open} /> open
+      </Stat>
+      <Stat icon={SquareLock02Icon}>
+        <NumberFlow value={pools.length - open} /> closed
+      </Stat>
     </ul>
   );
 }
