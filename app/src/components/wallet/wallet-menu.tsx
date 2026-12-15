@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cluster } from "@/config/cluster";
+import { cluster, USDC_FAUCET_URL } from "@/config/cluster";
 import { useTestFunds } from "@/hooks/use-test-funds";
 import { useUsdcBalance } from "@/hooks/use-usdc-balance";
 import { shortAddress } from "@/lib/format";
@@ -59,11 +59,7 @@ export function WalletMenu({ address }: { address: PublicKey }) {
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem asChild>
-              <a
-                href="https://faucet.circle.com/"
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a href={USDC_FAUCET_URL} target="_blank" rel="noreferrer">
                 <DropletsIcon />
                 Get devnet USDC
               </a>

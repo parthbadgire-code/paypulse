@@ -12,6 +12,9 @@ export interface Cluster {
   isLocal: boolean;
 }
 
+/** Where a devnet wallet gets the USDC this app uses. */
+export const USDC_FAUCET_URL = "https://faucet.circle.com/";
+
 const CLUSTERS: Record<ClusterName, Cluster> = {
   localnet: {
     name: "localnet",

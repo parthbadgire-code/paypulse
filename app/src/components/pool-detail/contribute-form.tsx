@@ -16,7 +16,7 @@ import {
   InputGroupText,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { cluster } from "@/config/cluster";
+import { cluster, USDC_FAUCET_URL } from "@/config/cluster";
 import { poolActions } from "@/content/pool";
 import { useContribute } from "@/hooks/use-pool-actions";
 import { useTestFunds } from "@/hooks/use-test-funds";
@@ -137,7 +137,7 @@ export function ContributeForm({
         <span className="amount">
           Your wallet holds {formatUsdc(balance)} USDC
         </span>
-        {cluster.isLocal && (
+        {cluster.isLocal ? (
           <Button
             variant="outline"
             size="sm"
@@ -146,6 +146,12 @@ export function ContributeForm({
           >
             {testFunds.isPending && <Spinner data-icon="inline-start" />}
             Get 1,000 test USDC
+          </Button>
+        ) : (
+          <Button asChild variant="outline" size="sm">
+            <a href={USDC_FAUCET_URL} target="_blank" rel="noreferrer">
+              Get devnet USDC
+            </a>
           </Button>
         )}
       </div>
