@@ -16,13 +16,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cluster, USDC_FAUCET_URL } from "@/config/cluster";
 import { useTestFunds } from "@/hooks/use-test-funds";
-import { useUsdcBalance } from "@/hooks/use-usdc-balance";
 import { shortAddress } from "@/lib/format";
-import { formatUsdc } from "@/lib/usdc";
+import { WalletBalances } from "./wallet-balances";
 
+/** The wallet's balances and address, opening its menu. Phones have no room for the address. */
 export function WalletMenu({ address }: { address: PublicKey }) {
   const { disconnect } = useWallet();
-  const { data: balance } = useUsdcBalance();
   const testFunds = useTestFunds();
 
   async function copyAddress() {
@@ -33,15 +32,19 @@ export function WalletMenu({ address }: { address: PublicKey }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" className="font-mono">
-          {shortAddress(address)}
+        <Button
+          variant="secondary"
+          className="max-sm:px-2.5 max-sm:text-xs sm:gap-3"
+        >
+          <WalletBalances />
+          <span className="font-mono max-sm:sr-only">
+            {shortAddress(address)}
+          </span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
-        <DropdownMenuLabel className="amount">
-          {balance === undefined
-            ? "Loading balance"
-            : `${formatUsdc(balance)} USDC`}
+        <DropdownMenuLabel className="font-mono">
+          {shortAddress(address)}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
