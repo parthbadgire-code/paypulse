@@ -19,9 +19,12 @@ const REFUND_COST =
 export const poolActions = {
   contribute: {
     label: "Put in",
+    joinLabel: "Join and put in",
     notePlaceholder: "Add a note to your payment (optional)",
     preview:
       "After you sign, this moves from your wallet into the vault. If the pool misses its deadline, it comes back to you.",
+    joinPreview: (group: string) =>
+      `After you sign, you join ${group} and this moves from your wallet into the vault. If the pool misses its deadline, it comes back to you.`,
   },
   settle: (pool: Pool) => ({
     label: `Collect ${formatUsdc(pool.raised)} USDC`,
@@ -63,8 +66,6 @@ export const poolActions = {
   },
   share: {
     label: "Share",
-    copied: "Link copied. Send it to the group.",
-    refused: "Could not copy the link. Copy it from the address bar instead.",
     /** `closes`: when collecting stops, already formatted, or null once it has. */
     text: (pool: Pool, closes: string | null) =>
       closes

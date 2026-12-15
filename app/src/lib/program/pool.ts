@@ -33,6 +33,8 @@ export const SETTLEMENT_GRACE_PERIOD = 7 * 24 * 60 * 60;
 
 export interface Pool {
   address: PublicKey;
+  /** The group it was opened in. Only its members can contribute. */
+  group: PublicKey;
   /** What the pool is for, as the organizer named it. */
   title: string;
   organizer: PublicKey;
@@ -61,6 +63,7 @@ export interface Contribution {
 export function toPool(address: PublicKey, account: PoolAccount): Pool {
   return {
     address,
+    group: account.group,
     title: account.title,
     organizer: account.organizer,
     recipient: account.recipient,

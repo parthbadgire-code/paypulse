@@ -5,16 +5,20 @@ import {
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 import {
+  type Keypair,
   type PublicKey,
   SystemProgram,
   Transaction,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import type { PaypulseProgram } from "./client";
-import { findContributionRecord, findPool, findVault } from "./pda";
+import { type PaypulseProgram, signer } from "./client";
+import { joining } from "./group-instructions";
+import { findContributionRecord, findMember, findPool, findVault } from "./pda";
 import type { Pool } from "./pool";
 
 export interface PoolTerms {
+  /** The group whose members can pay in. */
+  group: PublicKey;
   title: string;
   recipient: PublicKey;
   mint: PublicKey;
@@ -38,6 +42,7 @@ export async function createPool(
     .createPool(poolId, toBN(terms.target), new BN(terms.deadline), terms.title)
     .accountsStrict({
       organizer,
+      membership: findMember(terms.group, organizer),
       recipient: terms.recipient,
       usdcMint: terms.mint,
       pool,
@@ -56,25 +61,35 @@ export interface Deposit {
   note: string;
 }
 
-/** Moves the deposit from the connected wallet into the pool's vault. */
-export function contribute(
+/**
+ * Moves the deposit from the connected wallet into the pool's vault. With an
+ * `invite`, the wallet first joins the pool's group in the same signature.
+ */
+export async function contribute(
   program: PaypulseProgram,
   pool: Pool,
   { amount, note }: Deposit,
+  invite: Keypair | null,
 ): Promise<string> {
   const contributor = signer(program);
 
-  return program.methods
+  const deposit = program.methods
     .contribute(toBN(amount), note)
     .accountsStrict({
       contributor,
       pool: pool.address,
+      membership: findMember(pool.group, contributor),
       poolVault: findVault(pool.address),
       contributorUsdc: getAssociatedTokenAddressSync(pool.mint, contributor),
       contributionRecord: findContributionRecord(pool.address, contributor),
       tokenProgram: TOKEN_PROGRAM_ID,
       systemProgram: SystemProgram.programId,
-    })
+    });
+  if (!invite) return deposit.rpc();
+
+  return deposit
+    .preInstructions([await joining(program, pool.group, invite).instruction()])
+    .signers([invite])
     .rpc();
 }
 
@@ -225,12 +240,6 @@ function ensureTokenAccount(
     owner,
     mint,
   );
-}
-
-function signer(program: PaypulseProgram): PublicKey {
-  const wallet = program.provider.publicKey;
-  if (!wallet) throw new Error("Connect a wallet first.");
-  return wallet;
 }
 
 function toBN(value: bigint): BN {

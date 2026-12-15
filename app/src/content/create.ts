@@ -1,19 +1,32 @@
 /** Copy for the create screen. */
 export const createPool = {
   title: "Start a pool",
-  lede: "A name and three terms, and they are final. Once the pool opens, nobody can change them.",
+  titleIn: (group: string) => `New pool for ${group}`,
+  lede: "A pool collects for one thing. The amount, the deadline and who gets paid are fixed once it opens.",
+  otherGroup: "Pick another group",
+  disconnected: {
+    title: "Connect a wallet first",
+    body: "Your wallet opens the pool. It never holds the group's money.",
+  },
+  noGroups: {
+    title: "First, who is paying?",
+    body: "Make a group for those people. You do this once, then open as many pools in it as you like.",
+  },
   fields: {
+    group: {
+      label: "Who is paying?",
+      help: "Everyone in the group can pay in, and nobody else.",
+    },
     title: {
       label: "What is it for?",
-      help: "Everyone you share the link with sees this first.",
     },
     target: {
       label: "How much does the group need?",
-      help: "The pool closes at exactly this amount. It cannot collect more.",
+      help: "The total, not each person's share. The pool stops at exactly this amount.",
     },
     recipient: {
       label: "Who gets paid?",
-      help: "The only wallet that can collect, and only when the pool is full. Check it twice.",
+      help: "The landlord, the venue, or you. Only this wallet can collect, so check it twice.",
     },
     closes: {
       label: "When does it close?",
@@ -23,10 +36,9 @@ export const createPool = {
   beforeYouSign: {
     title: "Before you sign",
     facts: [
-      "You never hold the money. Deposits go straight to a vault only the program can move.",
-      "Opening a pool costs a small one-time storage amount in SOL. PayPulse takes no fee.",
-      "You can remove the pool while nobody has paid in. After the first contribution it runs to the end.",
-      "You get a link to share. Anyone with a wallet and USDC can pay in.",
+      "You can cancel the pool until someone pays in. After that it runs to the end.",
+      "Opening it costs a little SOL for storage. PayPulse takes no fee.",
+      "You get a link to send to the group.",
     ],
   },
 } as const;

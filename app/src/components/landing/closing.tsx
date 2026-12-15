@@ -18,7 +18,7 @@ export function Closing() {
           </Link>
         </Button>
         <Button asChild size="lg" variant="outline">
-          <Link href={routes.pools}>Browse open pools</Link>
+          <Link href={routes.groups}>Your groups</Link>
         </Button>
       </div>
     </Section>

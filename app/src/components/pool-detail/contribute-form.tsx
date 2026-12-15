@@ -25,6 +25,7 @@ import { validateContribution, validateNote } from "@/lib/pool-form";
 import { type Pool, remaining } from "@/lib/program/pool";
 import { formatUsdc, parseUsdc } from "@/lib/usdc";
 import { ComposerBar } from "./composer-bar";
+import type { Joining } from "./pool-composer";
 
 interface ContributionValues {
   note: string;
@@ -32,9 +33,15 @@ interface ContributionValues {
 }
 
 /** The message box of a pool: say what it is for, type an amount, send it into the vault. */
-export function ContributeForm({ pool }: { pool: Pool }) {
+export function ContributeForm({
+  pool,
+  joining,
+}: {
+  pool: Pool;
+  joining: Joining | null;
+}) {
   const { data: balance = 0n } = useUsdcBalance();
-  const contribute = useContribute(pool);
+  const contribute = useContribute(pool, joining?.invite ?? null);
   const testFunds = useTestFunds();
   const {
     register,
@@ -57,7 +64,13 @@ export function ContributeForm({ pool }: { pool: Pool }) {
   });
 
   return (
-    <ComposerBar preview={poolActions.contribute.preview}>
+    <ComposerBar
+      preview={
+        joining
+          ? poolActions.contribute.joinPreview(joining.group.name)
+          : poolActions.contribute.preview
+      }
+    >
       <form onSubmit={send} noValidate>
         <FieldGroup className="gap-2">
           <Field data-invalid={errors.note ? true : undefined}>
@@ -109,7 +122,9 @@ export function ContributeForm({ pool }: { pool: Pool }) {
                   disabled={contribute.isPending}
                 >
                   {contribute.isPending && <Spinner data-icon="inline-start" />}
-                  {poolActions.contribute.label}
+                  {joining
+                    ? poolActions.contribute.joinLabel
+                    : poolActions.contribute.label}
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>

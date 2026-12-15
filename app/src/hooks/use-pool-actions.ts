@@ -1,4 +1,4 @@
-import type { PublicKey } from "@solana/web3.js";
+import type { Keypair, PublicKey } from "@solana/web3.js";
 import {
   cancelPool,
   contribute,
@@ -20,9 +20,11 @@ export function useCreatePool() {
   });
 }
 
-export function useContribute(pool: Pool) {
+/** Pays in. With an `invite`, the wallet joins the pool's group on the way. */
+export function useContribute(pool: Pool, invite: Keypair | null) {
   return useTransaction({
-    send: (program, deposit: Deposit) => contribute(program, pool, deposit),
+    send: (program, deposit: Deposit) =>
+      contribute(program, pool, deposit, invite),
     success: "Your money is in the pool.",
   });
 }

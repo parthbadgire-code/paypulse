@@ -8,7 +8,10 @@ import type { PaypulseProgram } from "./client";
 import type { Paypulse } from "./idl/paypulse";
 
 type Events = IdlEvents<Paypulse>;
-type EventName = keyof Events;
+type EventName = Exclude<
+  keyof Events,
+  "groupCreated" | "memberJoined" | "inviteReset"
+>;
 
 /** One thing that happened to a pool, read back from the program's events. */
 export type PoolEvent =
@@ -58,13 +61,19 @@ export async function fetchPoolActivity(
 
     const { signature } = succeeded[index];
     const time = transaction.blockTime ?? null;
-    return [...parser.parseLogs(logs)]
-      .filter((event) => (event.data.pool as PublicKey).equals(pool))
-      .map((event) => ({
-        ...toPoolEvent(event.name as EventName, event.data),
-        signature,
-        time,
-      }));
+    return (
+      [...parser.parseLogs(logs)]
+        // A deposit can share its transaction with joining the group, whose
+        // event names no pool.
+        .filter((event) =>
+          (event.data.pool as PublicKey | undefined)?.equals(pool),
+        )
+        .map((event) => ({
+          ...toPoolEvent(event.name as EventName, event.data),
+          signature,
+          time,
+        }))
+    );
   });
 }
 

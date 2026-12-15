@@ -363,6 +363,12 @@
           }
         },
         {
+          "name": "membership",
+          "docs": [
+            "Proves the contributor belongs to the pool's group."
+          ]
+        },
+        {
           "name": "pool_vault",
           "writable": true,
           "pda": {
@@ -442,9 +448,103 @@
       ]
     },
     {
+      "name": "create_group",
+      "docs": [
+        "IX-08: open a named group with the signer as its first member."
+      ],
+      "discriminator": [
+        79,
+        60,
+        158,
+        134,
+        61,
+        199,
+        56,
+        248
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "group",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  114,
+                  111,
+                  117,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              },
+              {
+                "kind": "arg",
+                "path": "group_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "membership",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "group_id",
+          "type": "u64"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "invite_key",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "create_pool",
       "docs": [
-        "IX-01: open a titled pool with a target, a deadline and a recipient."
+        "IX-01: open a titled pool in a group, with a target, a deadline and a recipient."
       ],
       "discriminator": [
         233,
@@ -461,6 +561,12 @@
           "name": "organizer",
           "writable": true,
           "signer": true
+        },
+        {
+          "name": "membership",
+          "docs": [
+            "Proves the organizer belongs to the group the pool is opened in."
+          ]
         },
         {
           "name": "recipient"
@@ -596,6 +702,107 @@
       "args": []
     },
     {
+      "name": "join_group",
+      "docs": [
+        "IX-09: join a group with the key from its invite link."
+      ],
+      "discriminator": [
+        121,
+        56,
+        199,
+        19,
+        250,
+        70,
+        44,
+        184
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "invite",
+          "docs": [
+            "The key inside the invite link. Its signature covers this transaction",
+            "only, so watching someone join does not let anyone else in."
+          ],
+          "signer": true
+        },
+        {
+          "name": "group"
+        },
+        {
+          "name": "membership",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "reset_invite",
+      "docs": [
+        "IX-10: let the creator replace a group's invite key."
+      ],
+      "discriminator": [
+        179,
+        11,
+        175,
+        179,
+        170,
+        135,
+        226,
+        222
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "signer": true,
+          "relations": [
+            "group"
+          ]
+        },
+        {
+          "name": "group",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "invite_key",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "settle_pool",
       "docs": [
         "IX-03: pay a fully funded pool out to its recipient."
@@ -702,6 +909,32 @@
       ]
     },
     {
+      "name": "Group",
+      "discriminator": [
+        209,
+        249,
+        208,
+        63,
+        182,
+        89,
+        186,
+        254
+      ]
+    },
+    {
+      "name": "Member",
+      "discriminator": [
+        54,
+        19,
+        162,
+        21,
+        29,
+        166,
+        17,
+        198
+      ]
+    },
+    {
       "name": "Pool",
       "discriminator": [
         241,
@@ -727,6 +960,45 @@
         96,
         131,
         199
+      ]
+    },
+    {
+      "name": "GroupCreated",
+      "discriminator": [
+        132,
+        94,
+        184,
+        198,
+        77,
+        165,
+        13,
+        26
+      ]
+    },
+    {
+      "name": "InviteReset",
+      "discriminator": [
+        101,
+        193,
+        224,
+        234,
+        54,
+        205,
+        45,
+        226
+      ]
+    },
+    {
+      "name": "MemberJoined",
+      "discriminator": [
+        156,
+        199,
+        149,
+        88,
+        193,
+        203,
+        191,
+        210
       ]
     },
     {
@@ -910,6 +1182,31 @@
       "code": 6022,
       "name": "RefundAccountNotAssociated",
       "msg": "A refund sent for someone else must go to their associated USDC account."
+    },
+    {
+      "code": 6023,
+      "name": "EmptyGroupName",
+      "msg": "Group name must not be empty."
+    },
+    {
+      "code": 6024,
+      "name": "GroupNameTooLong",
+      "msg": "Group name is longer than 64 bytes."
+    },
+    {
+      "code": 6025,
+      "name": "NotGroupMember",
+      "msg": "Only members of the group can do this."
+    },
+    {
+      "code": 6026,
+      "name": "InvalidInvite",
+      "msg": "This invite is not valid for the group."
+    },
+    {
+      "code": 6027,
+      "name": "UnauthorizedCreator",
+      "msg": "Only the wallet that created the group can replace its invite."
     }
   ],
   "types": [
@@ -989,6 +1286,130 @@
       }
     },
     {
+      "name": "Group",
+      "docs": [
+        "People who pay for things together. Every pool is opened inside a group,",
+        "and only the group's members can pay into it.",
+        "",
+        "PDA: `[\"group\", creator, group_id.to_le_bytes()]`"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "creator",
+            "docs": [
+              "Wallet that created the group. It can only replace the invite key."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "group_id",
+            "docs": [
+              "Identifier chosen by the creator, unique per creator."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "invite_key",
+            "docs": [
+              "Public half of the key inside the group's invite link. Whoever can sign",
+              "with it can join."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "name",
+            "docs": [
+              "What the group calls itself. Never empty."
+            ],
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GroupCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "group",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "group_id",
+            "type": "u64"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InviteReset",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "group",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Member",
+      "docs": [
+        "Proof that a wallet belongs to a group.",
+        "",
+        "PDA: `[\"member\", group, wallet]`"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "group",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MemberJoined",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "group",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
       "name": "Pool",
       "docs": [
         "A group payment pool.",
@@ -998,6 +1419,13 @@
       "type": {
         "kind": "struct",
         "fields": [
+          {
+            "name": "group",
+            "docs": [
+              "Group the pool was opened in. Only its members can contribute."
+            ],
+            "type": "pubkey"
+          },
           {
             "name": "organizer",
             "docs": [
@@ -1103,6 +1531,10 @@
         "fields": [
           {
             "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "group",
             "type": "pubkey"
           },
           {
@@ -1227,6 +1659,22 @@
       "value": "[99, 111, 110, 116, 114, 105, 98, 117, 116, 105, 111, 110]"
     },
     {
+      "name": "GROUP_SEED",
+      "docs": [
+        "Seed prefix of a [`Group`](crate::state::Group) account."
+      ],
+      "type": "bytes",
+      "value": "[103, 114, 111, 117, 112]"
+    },
+    {
+      "name": "MAX_GROUP_NAME_LEN",
+      "docs": [
+        "Longest group name the program stores, in UTF-8 bytes."
+      ],
+      "type": "u32",
+      "value": "64"
+    },
+    {
       "name": "MAX_NOTE_LEN",
       "docs": [
         "Longest note a contributor can attach to a deposit, in UTF-8 bytes."
@@ -1241,6 +1689,14 @@
       ],
       "type": "u32",
       "value": "64"
+    },
+    {
+      "name": "MEMBER_SEED",
+      "docs": [
+        "Seed prefix of a [`Member`](crate::state::Member) account."
+      ],
+      "type": "bytes",
+      "value": "[109, 101, 109, 98, 101, 114]"
     },
     {
       "name": "MIN_CONTRIBUTION",

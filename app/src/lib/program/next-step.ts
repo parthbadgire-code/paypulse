@@ -31,21 +31,26 @@ interface Situation {
   /** Unix seconds on the validator's clock. */
   now: number;
   viewer: PublicKey | null;
+  /** Whether the viewer is in the pool's group or holds an invite to it. */
+  canPayIn: boolean;
   /** The deposits the pool still holds. */
   contributions: Contribution[];
 }
 
 export function nextStep(
   pool: Pool,
-  { phase, now, viewer, contributions }: Situation,
+  { phase, now, viewer, canPayIn, contributions }: Situation,
 ): NextStep {
   const own = contributions.find((entry) => viewer?.equals(entry.contributor));
 
   switch (phase) {
     case "open":
-      return viewer
+      if (!viewer) return wait("Connect a wallet to put money into this pool.");
+      return canPayIn
         ? { kind: "contribute" }
-        : wait("Connect a wallet to put money into this pool.");
+        : wait(
+            "Only members of this group can pay in. Ask someone in it for the invite link.",
+          );
 
     case "full":
       if (viewer?.equals(pool.recipient)) return { kind: "settle" };

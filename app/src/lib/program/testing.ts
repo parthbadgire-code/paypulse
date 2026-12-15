@@ -8,6 +8,7 @@ export const wallet = (): PublicKey => Keypair.generate().publicKey;
 export function testPool(overrides: Partial<Pool> = {}): Pool {
   return {
     address: wallet(),
+    group: wallet(),
     title: "Lisbon villa",
     organizer: wallet(),
     recipient: wallet(),

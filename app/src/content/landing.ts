@@ -149,7 +149,7 @@ export const howItWorks = {
     {
       when: "Monday, 9:02 AM",
       title: "Open a pool",
-      body: "Name it, then choose the amount, the deadline and the wallet that gets paid. Once the pool is open nobody can change them, including you.",
+      body: "Make a group for the people paying, and open a pool in it. Name it, then choose the amount, the deadline and the wallet that gets paid. Once the pool is open nobody can change them, including you.",
       thread: [{ id: "pool", kind: "pool", author: "Maya", side: "out" }],
     },
     {
@@ -346,6 +346,11 @@ export const faq = {
         "Only two things can happen. The recipient named when the pool was created can collect the full amount once the pool is full. Or, once the pool has expired, each deposit goes back to the wallet that paid it. Anyone can send those refunds, but nobody can redirect them. The organizer has no special access.",
     },
     {
+      question: "Who can see my pool and pay into it?",
+      answer:
+        "Every pool belongs to a group, and the program refuses a payment from anyone outside it. People join with the group's invite link, which whoever created the group can replace at any time. It is not secret: like everything on Solana, a pool and its payments can be looked up on a block explorer.",
+    },
+    {
       question: "What happens if the pool is not full by the deadline?",
       answer:
         "Contributions stop. Anyone can then mark the pool expired, which opens refunds. Each contributor can take their own deposit back in full, or one person can send everyone's at once.",
@@ -394,5 +399,5 @@ export const faq = {
 
 export const closing = {
   title: "Start the pool before someone offers to hold the money.",
-  lede: "It takes a name, a target, a deadline and the wallet that should be paid.",
+  lede: "It takes a group, a name, a target, a deadline and the wallet that should be paid.",
 };

@@ -23,7 +23,7 @@ export function MobileMenu() {
           variant="ghost"
           size="icon"
           aria-label="Menu"
-          className="sm:hidden"
+          className="md:hidden"
         >
           <MenuIcon />
         </Button>
