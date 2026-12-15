@@ -15,6 +15,12 @@ not protect against. The rules themselves are in
 - **Terms are final.** A pool's recipient, target, deadline and title cannot
   be changed, and its address cannot be reused. Not even cancelling frees it,
   so a link that was checked once always leads to the same terms.
+- **Members only.** A pool can be opened in a group, and paid into, only by a
+  wallet with a membership in that group. A membership can be made only with
+  the signature of the group's current invite key.
+- **The group has no say over money.** Settling, expiring, refunding and
+  cancelling never look at the group, so nothing that happens to a group can
+  hold up a payout or a refund.
 - **No organizer authority.** No instruction lets the organizer move, redirect
   or unlock funds. The program has no admin instruction and no pause switch.
   Cancelling works only on a pool with nothing in it. The program's upgrade
@@ -35,6 +41,10 @@ not protect against. The rules themselves are in
 | Decision | Reason |
 |---|---|
 | A fully funded pool can be expired only 7 days after its deadline. | At the deadline nobody can expire a successful pool and take the settlement away from the recipient. But a recipient who lost their key, or was entered wrongly, no longer locks the money for good. |
+| An invite is a key that signs, not a password that is sent. | Everything sent to the program is public. A password would let anyone who watched the first person join do the same; a signature is good for one transaction. |
+| The invite sits after the `#` in the link. | Browsers do not send that part to the server, so the site hosting the app never receives it. |
+| The creator can replace the invite but not remove members. | Replacing handles a link that got out. Removing members would give the creator power over other people's standing in the group, and would need rules for pools already running. |
+| The recipient does not have to be a member. | A landlord or a venue should not have to join a group of friends to be paid. |
 | Refunds need no signature from the contributor. | The record fixes who is paid, so nothing is gained by restricting the sender. An organizer can refund a whole pool, and no deposit waits on someone coming back. |
 | A contributor can direct their own refund to any USDC account they own. Anyone else must pay the associated one. | Tying every refund to one address would lock the deposit for good if that account were frozen or its ownership handed away. But only the owner should choose: a stranger could otherwise drop a refund into an account its owner never looks at. |
 | Cancelling keeps the pool account. | A pool's address depends only on the organizer and the pool id. Freeing it would let the organizer swap the recipient under a link people already trust. |
@@ -49,6 +59,17 @@ not protect against. The rules themselves are in
 
 ## Known limitations
 
+- **Groups are not private.** They decide who can pay in, not who can look.
+  Names, members, pools and payments can be read by anyone on chain.
+- **A leaked invite lets people in.** Whoever has the link can join until the
+  creator replaces it. They could then open pools in the group or pay into
+  them, but not move anyone's money. Check a pool's recipient before paying,
+  even inside a group.
+- **Members cannot leave or be removed**, and the rent of a group (about
+  0.0019 SOL) and of a membership (about 0.0014 SOL) is not returned.
+- **The invite is stored in the browser.** A member on a new device has to open
+  the link again before they can share it. If the creator loses it, they
+  replace it.
 - **An absent recipient delays refunds.** A full pool that is never collected
   can only be refunded 7 days after its deadline. The recipient cannot be
   changed after the pool is created.
@@ -58,7 +79,7 @@ not protect against. The rules themselves are in
 - **Circle can freeze a vault.** USDC has a freeze authority. A frozen vault
   can neither pay out nor refund until it is unfrozen.
 - **The pool's own rent is not returned.** The pool account is never closed,
-  so about 0.0024 SOL per pool is spent. A contributor's record in a paid-out
+  so about 0.0026 SOL per pool is spent. A contributor's record in a paid-out
   pool keeps its rent (about 0.0015 SOL) until they close it themselves.
 - **The program can be upgraded.** Whoever holds the program's upgrade
   authority can replace its code, and with it every rule above. On devnet

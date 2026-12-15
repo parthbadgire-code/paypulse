@@ -1,5 +1,6 @@
 import type { PublicKey } from "@solana/web3.js";
 import { parseAddress } from "./address";
+import { MAX_GROUP_NAME_BYTES } from "./program/group";
 import type { PoolTerms } from "./program/instructions";
 import {
   MAX_NOTE_BYTES,
@@ -23,6 +24,8 @@ export const CLOSING_CHOICES = [
 export type ClosingChoice = (typeof CLOSING_CHOICES)[number]["value"];
 
 export interface PoolFormValues {
+  /** Address of the group the pool is for. */
+  group: string;
   title: string;
   target: string;
   recipient: string;
@@ -47,6 +50,7 @@ export function closingTime(
 }
 
 export const EMPTY_POOL_FORM: PoolFormValues = {
+  group: "",
   title: "",
   target: "",
   recipient: "",
@@ -62,15 +66,16 @@ export function toPoolTerms(
   values: PoolFormValues,
   context: { mint: PublicKey; deviceNow: number; clockOffset: number },
 ): PoolTerms | null {
+  const group = parseAddress(values.group);
   const target = parseUsdc(values.target);
   const recipient = parseAddress(values.recipient);
   const closes = closingTime(values, context.deviceNow);
   const title = values.title.trim();
-  if (!title || !target || target > MAX_U64 || !recipient || closes === null) {
-    return null;
-  }
+  if (!group || !title || !recipient || closes === null) return null;
+  if (!target || target > MAX_U64) return null;
 
   return {
+    group,
     title,
     target,
     recipient,
@@ -80,6 +85,18 @@ export function toPoolTerms(
 }
 
 /* Each validator returns true, or the sentence to show under the field. */
+
+export function validateGroup(text: string): true | string {
+  return parseAddress(text) ? true : "Pick the group this pool is for.";
+}
+
+export function validateGroupName(text: string): true | string {
+  const name = text.trim();
+  if (!name) return "Give the group a name.";
+  return byteLength(name) > MAX_GROUP_NAME_BYTES
+    ? "That name is too long. Shorten it a little."
+    : true;
+}
 
 export function validateTitle(text: string): true | string {
   const title = text.trim();

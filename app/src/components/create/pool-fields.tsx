@@ -52,13 +52,12 @@ export function PoolFields() {
         <Input
           id="title"
           autoComplete="off"
-          placeholder="Lisbon villa, May"
+          placeholder="e.g. December rent"
           maxLength={MAX_TITLE_BYTES}
           aria-invalid={errors.title ? true : undefined}
           className="h-12 rounded-full px-5"
           {...register("title", { validate: validateTitle })}
         />
-        <FieldDescription>{fields.title.help}</FieldDescription>
         <FieldError errors={[errors.title]} />
       </Field>
 
@@ -69,7 +68,7 @@ export function PoolFields() {
             id="target"
             inputMode="decimal"
             autoComplete="off"
-            placeholder="1200"
+            placeholder="e.g. 1200"
             aria-invalid={errors.target ? true : undefined}
             {...register("target", { validate: validateTarget })}
           />

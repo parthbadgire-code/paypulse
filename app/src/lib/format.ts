@@ -23,6 +23,11 @@ export function shortAddress(address: PublicKey | string): string {
   return `${text.slice(0, 4)}…${text.slice(-4)}`;
 }
 
+/** "1 member", "3 members" */
+export function count(amount: number, noun: string): string {
+  return `${amount} ${noun}${amount === 1 ? "" : "s"}`;
+}
+
 /** A wallet as the person looking at it would call it: "You" or a short address. */
 export function walletLabel(
   address: PublicKey,

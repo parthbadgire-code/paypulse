@@ -8,11 +8,29 @@ const FULL = 500_000_000n;
 describe("nextStep", () => {
   describe("while the pool is collecting", () => {
     const pool = testPool();
-    const situation = { phase: "open" as const, now: 10, contributions: [] };
+    const situation = {
+      phase: "open" as const,
+      now: 10,
+      canPayIn: true,
+      contributions: [],
+    };
 
     it("lets a connected wallet contribute", () => {
       expect(nextStep(pool, { ...situation, viewer: wallet() })).toEqual({
         kind: "contribute",
+      });
+    });
+
+    it("tells a wallet outside the group how to get in", () => {
+      const step = nextStep(pool, {
+        ...situation,
+        viewer: wallet(),
+        canPayIn: false,
+      });
+
+      expect(step).toMatchObject({
+        kind: "wait",
+        message: expect.stringContaining("invite link"),
       });
     });
 
@@ -31,6 +49,7 @@ describe("nextStep", () => {
         phase: "full",
         now: 10,
         viewer: pool.recipient,
+        canPayIn: true,
         contributions,
       });
 
@@ -42,6 +61,7 @@ describe("nextStep", () => {
         phase: "full",
         now: graceEnd + 1,
         viewer: pool.recipient,
+        canPayIn: true,
         contributions,
       });
 
@@ -53,6 +73,7 @@ describe("nextStep", () => {
         phase: "full",
         now: graceEnd - 1,
         viewer: wallet(),
+        canPayIn: true,
         contributions,
       });
 
@@ -64,6 +85,7 @@ describe("nextStep", () => {
         phase: "full",
         now: graceEnd,
         viewer: wallet(),
+        canPayIn: true,
         contributions,
       });
 
@@ -79,6 +101,7 @@ describe("nextStep", () => {
         phase: "full",
         now: 10,
         viewer: pool.organizer,
+        canPayIn: true,
         contributions,
       });
 
@@ -95,6 +118,7 @@ describe("nextStep", () => {
         phase: "overdue",
         now: 2000,
         viewer: wallet(),
+        canPayIn: true,
         contributions,
       });
 
@@ -110,6 +134,7 @@ describe("nextStep", () => {
         phase: "overdue",
         now: 2000,
         viewer: null,
+        canPayIn: true,
         contributions,
       });
 
@@ -121,7 +146,12 @@ describe("nextStep", () => {
     const pool = testPool({ raised: FULL, status: "settled" });
     const contributor = wallet();
     const contributions = [testContribution(pool, contributor, FULL)];
-    const situation = { phase: "settled" as const, now: 10, contributions };
+    const situation = {
+      phase: "settled" as const,
+      canPayIn: true,
+      now: 10,
+      contributions,
+    };
 
     it("offers a contributor their record's deposit back", () => {
       expect(nextStep(pool, { ...situation, viewer: contributor })).toEqual({
@@ -144,7 +174,7 @@ describe("nextStep", () => {
       testContribution(pool, alice, 100n),
       testContribution(pool, bob, 200n),
     ];
-    const situation = { phase: "expired" as const, now: 2000 };
+    const situation = { phase: "expired" as const, canPayIn: true, now: 2000 };
 
     it("offers a contributor their own deposit first", () => {
       const step = nextStep(pool, { ...situation, viewer: bob, contributions });
@@ -156,6 +186,7 @@ describe("nextStep", () => {
       const step = nextStep(pool, {
         ...situation,
         viewer: wallet(),
+        canPayIn: true,
         contributions,
       });
 
@@ -166,6 +197,7 @@ describe("nextStep", () => {
       const step = nextStep(pool, {
         ...situation,
         viewer: alice,
+        canPayIn: true,
         contributions: [],
       });
 
@@ -179,6 +211,7 @@ describe("nextStep", () => {
       const step = nextStep(testPool({ status: "expired" }), {
         ...situation,
         viewer: alice,
+        canPayIn: true,
         contributions: [],
       });
 
@@ -196,6 +229,7 @@ describe("nextStep", () => {
       phase: "cancelled",
       now: 10,
       viewer: pool.organizer,
+      canPayIn: true,
       contributions: [],
     });
 

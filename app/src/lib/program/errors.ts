@@ -31,6 +31,13 @@ const PROGRAM_ERRORS: Record<string, string> = {
     "The storage deposit can be taken back once the pool has paid out.",
   RefundAccountNotAssociated:
     "A refund you send for someone else can only go to their main USDC account.",
+  EmptyGroupName: "Give the group a name.",
+  GroupNameTooLong: "That name is too long. Shorten it a little.",
+  NotGroupMember:
+    "Only members of this group can do that. Ask someone in it for the invite link.",
+  InvalidInvite: "This invite link no longer works. Ask for a new one.",
+  UnauthorizedCreator:
+    "Only the wallet that created the group can replace its invite link.",
   // Anchor's own error for a contribution record that is gone or never existed.
   AccountNotInitialized:
     "There is nothing to refund here. It may already have been sent back.",
@@ -41,9 +48,13 @@ const FALLBACK = "The transaction did not go through. Nothing was moved.";
 /** Turns anything thrown while sending a transaction into one plain sentence. */
 export function describeError(error: unknown): string {
   if (error instanceof AnchorError) {
-    return (
-      PROGRAM_ERRORS[error.error.errorCode.code] ?? error.error.errorMessage
-    );
+    const { errorCode, errorMessage, origin } = error.error;
+    // A wallet outside the group has no membership account to show.
+    const code =
+      errorCode.code === "AccountNotInitialized" && origin === "membership"
+        ? "NotGroupMember"
+        : errorCode.code;
+    return PROGRAM_ERRORS[code] ?? errorMessage;
   }
   if (!(error instanceof Error)) return FALLBACK;
 

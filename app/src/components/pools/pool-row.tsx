@@ -16,10 +16,18 @@ interface PoolRowProps {
   secondsLeft: number;
   /** How the connected wallet is involved, such as "You organize". */
   roles: string[];
+  /** Name of its group, where the list mixes several. */
+  group?: string;
 }
 
 /** A pool as one line of the inbox. */
-export function PoolRow({ pool, phase, secondsLeft, roles }: PoolRowProps) {
+export function PoolRow({
+  pool,
+  phase,
+  secondsLeft,
+  roles,
+  group,
+}: PoolRowProps) {
   const collectable = phase === "full" && roles.includes(RECIPIENT_ROLE);
 
   return (
@@ -30,9 +38,14 @@ export function PoolRow({ pool, phase, secondsLeft, roles }: PoolRowProps) {
       <ChatAvatar name={pool.title} className="size-11 max-sm:hidden" />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         <div className="flex items-start justify-between gap-3">
-          <p className="truncate font-heading text-lg font-bold">
-            {pool.title}
-          </p>
+          <div className="min-w-0">
+            <p className="truncate font-heading text-lg font-bold">
+              {pool.title}
+            </p>
+            {group && (
+              <p className="truncate text-sm text-muted-foreground">{group}</p>
+            )}
+          </div>
           {collectable ? (
             <Badge>Ready to collect</Badge>
           ) : (

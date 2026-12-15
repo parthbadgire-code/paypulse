@@ -21,3 +21,10 @@ export function createProgram(
     : { connection };
   return new Program<Paypulse>(idl as Paypulse, provider);
 }
+
+/** The connected wallet, which signs and pays for whatever is sent. */
+export function signer(program: PaypulseProgram): PublicKey {
+  const wallet = program.provider.publicKey;
+  if (!wallet) throw new Error("Connect a wallet first.");
+  return wallet;
+}

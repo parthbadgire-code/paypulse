@@ -111,6 +111,7 @@ describe("toPoolTerms", () => {
   const context = { mint, deviceNow: 1000, clockOffset: 50 };
   const complete = {
     ...EMPTY_POOL_FORM,
+    group: wallet().toBase58(),
     title: "  Lisbon villa  ",
     target: "1200",
     recipient: wallet().toBase58(),
@@ -127,6 +128,7 @@ describe("toPoolTerms", () => {
   });
 
   it("is not ready while a field is missing or unreadable", () => {
+    expect(toPoolTerms({ ...complete, group: "" }, context)).toBeNull();
     expect(toPoolTerms({ ...complete, title: " " }, context)).toBeNull();
     expect(toPoolTerms({ ...complete, target: "0" }, context)).toBeNull();
     expect(

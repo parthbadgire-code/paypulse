@@ -10,6 +10,12 @@ export const queryKeys = {
   activity: (pool: PublicKey) => [...queryKeys.pool(pool), "activity"] as const,
   contributionsBy: (contributor: PublicKey) =>
     ["contributions-by", contributor.toBase58()] as const,
+  group: (address: PublicKey) => ["group", address.toBase58()] as const,
+  members: (group: PublicKey) =>
+    [...queryKeys.group(group), "members"] as const,
+  isMember: (group: PublicKey, wallet: PublicKey) =>
+    [...queryKeys.group(group), "member", wallet.toBase58()] as const,
+  groupsOf: (wallet: PublicKey) => ["groups-of", wallet.toBase58()] as const,
   usdcBalance: (owner: PublicKey) =>
     ["usdc-balance", owner.toBase58()] as const,
 };

@@ -17,6 +17,16 @@ describe("describeError", () => {
     },
   );
 
+  it("tells a wallet without a membership account how to get in", () => {
+    const missing = programError("AccountNotInitialized");
+    missing.error.origin = "membership";
+
+    expect(describeError(missing)).toContain("invite link");
+    expect(describeError(programError("AccountNotInitialized"))).toContain(
+      "refund",
+    );
+  });
+
   it("falls back to the program's wording for a code it does not know", () => {
     expect(describeError(programError("SomethingNew"))).toBe(RAW);
   });

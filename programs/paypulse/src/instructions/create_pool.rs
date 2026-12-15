@@ -4,13 +4,20 @@ use anchor_spl::token::{Mint, Token, TokenAccount};
 use crate::constants::{MAX_TITLE_LEN, POOL_SEED, USDC_MINT, VAULT_SEED};
 use crate::errors::PayPulseError;
 use crate::events::PoolCreated;
-use crate::state::{Pool, PoolStatus};
+use crate::state::{Member, Pool, PoolStatus};
 
 #[derive(Accounts)]
 #[instruction(pool_id: u64)]
 pub struct CreatePool<'info> {
     #[account(mut)]
     pub organizer: Signer<'info>,
+
+    /// Proves the organizer belongs to the group the pool is opened in.
+    #[account(
+        constraint = membership.proves(organizer.key(), membership.group)
+            @ PayPulseError::NotGroupMember
+    )]
+    pub membership: Account<'info, Member>,
 
     /// CHECK: Only stored as the settlement destination; it does not sign here.
     pub recipient: UncheckedAccount<'info>,
@@ -61,6 +68,7 @@ impl CreatePool<'_> {
         require!(deadline > now, PayPulseError::DeadlineInPast);
 
         self.pool.set_inner(Pool {
+            group: self.membership.group,
             organizer: self.organizer.key(),
             recipient: self.recipient.key(),
             usdc_mint: self.usdc_mint.key(),
@@ -77,6 +85,7 @@ impl CreatePool<'_> {
 
         emit!(PoolCreated {
             pool: self.pool.key(),
+            group: self.pool.group,
             organizer: self.pool.organizer,
             recipient: self.pool.recipient,
             usdc_mint: self.pool.usdc_mint,

@@ -13,11 +13,15 @@ export const routes = {
   home: "/",
   howItWorks: "/#how-it-works",
   pools: "/pools",
+  groups: "/groups",
+  group: (address: string) => `/group/${address}`,
   create: "/create",
+  createIn: (group: string) => `/create?group=${group}`,
   pool: (address: string) => `/pool/${address}`,
 } as const;
 
 export const navigation = [
   { label: "How it works", href: routes.howItWorks },
+  { label: "Groups", href: routes.groups },
   { label: "Pools", href: routes.pools },
 ] as const;

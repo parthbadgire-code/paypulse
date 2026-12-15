@@ -1,13 +1,16 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
+import type { Keypair } from "@solana/web3.js";
 import { ExternalLinkIcon, Share2Icon } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { routes } from "@/config/site";
 import { poolActions } from "@/content/pool";
 import { explorerUrl } from "@/lib/explorer";
 import { formatDateTime } from "@/lib/format";
+import { withInvite } from "@/lib/invite";
 import type { Pool } from "@/lib/program/pool";
+import { shareLink } from "@/lib/share";
 import { CalendarButton } from "./calendar-button";
 import { CancelPoolButton } from "./cancel-pool-button";
 
@@ -17,34 +20,26 @@ interface PoolLinksProps {
   pool: Pool;
   /** When collecting stops, on this device's clock. Null once it has. */
   closesAt: number | null;
+  /** Goes into the shared link, so friends can join the group as they pay in. */
+  invite: Keypair | null;
 }
 
 /** Share the pool, remember its deadline, check it on a block explorer, or cancel it. */
-export function PoolLinks({ pool, closesAt }: PoolLinksProps) {
+export function PoolLinks({ pool, closesAt, invite }: PoolLinksProps) {
   const { publicKey } = useWallet();
   const cancellable =
     pool.raised === 0n &&
     pool.status !== "cancelled" &&
     publicKey?.equals(pool.organizer);
 
-  // Phones hand the pool's progress to whichever chat the person picks.
-  // Where the browser cannot share, the link goes to the clipboard.
-  const share = async () => {
-    const url = window.location.href;
-    if (!navigator.share) {
-      // The browser can refuse the clipboard, for example inside a frame.
-      await navigator.clipboard.writeText(url).then(
-        () => toast.success(copy.copied),
-        () => toast.error(copy.refused),
-      );
-      return;
-    }
-
+  const share = () => {
+    const url = window.location.origin + routes.pool(pool.address.toBase58());
     const closes = closesAt === null ? null : formatDateTime(closesAt);
-    // Rejects when the person closes the share sheet, which is not an error.
-    await navigator
-      .share({ title: pool.title, text: copy.text(pool, closes), url })
-      .catch(() => undefined);
+    return shareLink({
+      title: pool.title,
+      text: copy.text(pool, closes),
+      url: invite ? withInvite(url, invite) : url,
+    });
   };
 
   return (

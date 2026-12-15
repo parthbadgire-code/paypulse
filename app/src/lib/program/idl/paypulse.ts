@@ -369,6 +369,12 @@ export type Paypulse = {
           }
         },
         {
+          "name": "membership",
+          "docs": [
+            "Proves the contributor belongs to the pool's group."
+          ]
+        },
+        {
           "name": "poolVault",
           "writable": true,
           "pda": {
@@ -448,9 +454,103 @@ export type Paypulse = {
       ]
     },
     {
+      "name": "createGroup",
+      "docs": [
+        "IX-08: open a named group with the signer as its first member."
+      ],
+      "discriminator": [
+        79,
+        60,
+        158,
+        134,
+        61,
+        199,
+        56,
+        248
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "group",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  114,
+                  111,
+                  117,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              },
+              {
+                "kind": "arg",
+                "path": "groupId"
+              }
+            ]
+          }
+        },
+        {
+          "name": "membership",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "groupId",
+          "type": "u64"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "inviteKey",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "createPool",
       "docs": [
-        "IX-01: open a titled pool with a target, a deadline and a recipient."
+        "IX-01: open a titled pool in a group, with a target, a deadline and a recipient."
       ],
       "discriminator": [
         233,
@@ -467,6 +567,12 @@ export type Paypulse = {
           "name": "organizer",
           "writable": true,
           "signer": true
+        },
+        {
+          "name": "membership",
+          "docs": [
+            "Proves the organizer belongs to the group the pool is opened in."
+          ]
         },
         {
           "name": "recipient"
@@ -602,6 +708,107 @@ export type Paypulse = {
       "args": []
     },
     {
+      "name": "joinGroup",
+      "docs": [
+        "IX-09: join a group with the key from its invite link."
+      ],
+      "discriminator": [
+        121,
+        56,
+        199,
+        19,
+        250,
+        70,
+        44,
+        184
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "invite",
+          "docs": [
+            "The key inside the invite link. Its signature covers this transaction",
+            "only, so watching someone join does not let anyone else in."
+          ],
+          "signer": true
+        },
+        {
+          "name": "group"
+        },
+        {
+          "name": "membership",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "group"
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "resetInvite",
+      "docs": [
+        "IX-10: let the creator replace a group's invite key."
+      ],
+      "discriminator": [
+        179,
+        11,
+        175,
+        179,
+        170,
+        135,
+        226,
+        222
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "signer": true,
+          "relations": [
+            "group"
+          ]
+        },
+        {
+          "name": "group",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "inviteKey",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "settlePool",
       "docs": [
         "IX-03: pay a fully funded pool out to its recipient."
@@ -708,6 +915,32 @@ export type Paypulse = {
       ]
     },
     {
+      "name": "group",
+      "discriminator": [
+        209,
+        249,
+        208,
+        63,
+        182,
+        89,
+        186,
+        254
+      ]
+    },
+    {
+      "name": "member",
+      "discriminator": [
+        54,
+        19,
+        162,
+        21,
+        29,
+        166,
+        17,
+        198
+      ]
+    },
+    {
       "name": "pool",
       "discriminator": [
         241,
@@ -733,6 +966,45 @@ export type Paypulse = {
         96,
         131,
         199
+      ]
+    },
+    {
+      "name": "groupCreated",
+      "discriminator": [
+        132,
+        94,
+        184,
+        198,
+        77,
+        165,
+        13,
+        26
+      ]
+    },
+    {
+      "name": "inviteReset",
+      "discriminator": [
+        101,
+        193,
+        224,
+        234,
+        54,
+        205,
+        45,
+        226
+      ]
+    },
+    {
+      "name": "memberJoined",
+      "discriminator": [
+        156,
+        199,
+        149,
+        88,
+        193,
+        203,
+        191,
+        210
       ]
     },
     {
@@ -916,6 +1188,31 @@ export type Paypulse = {
       "code": 6022,
       "name": "refundAccountNotAssociated",
       "msg": "A refund sent for someone else must go to their associated USDC account."
+    },
+    {
+      "code": 6023,
+      "name": "emptyGroupName",
+      "msg": "Group name must not be empty."
+    },
+    {
+      "code": 6024,
+      "name": "groupNameTooLong",
+      "msg": "Group name is longer than 64 bytes."
+    },
+    {
+      "code": 6025,
+      "name": "notGroupMember",
+      "msg": "Only members of the group can do this."
+    },
+    {
+      "code": 6026,
+      "name": "invalidInvite",
+      "msg": "This invite is not valid for the group."
+    },
+    {
+      "code": 6027,
+      "name": "unauthorizedCreator",
+      "msg": "Only the wallet that created the group can replace its invite."
     }
   ],
   "types": [
@@ -995,6 +1292,130 @@ export type Paypulse = {
       }
     },
     {
+      "name": "group",
+      "docs": [
+        "People who pay for things together. Every pool is opened inside a group,",
+        "and only the group's members can pay into it.",
+        "",
+        "PDA: `[\"group\", creator, group_id.to_le_bytes()]`"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "creator",
+            "docs": [
+              "Wallet that created the group. It can only replace the invite key."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "groupId",
+            "docs": [
+              "Identifier chosen by the creator, unique per creator."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "inviteKey",
+            "docs": [
+              "Public half of the key inside the group's invite link. Whoever can sign",
+              "with it can join."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "name",
+            "docs": [
+              "What the group calls itself. Never empty."
+            ],
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "groupCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "group",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "groupId",
+            "type": "u64"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "inviteReset",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "group",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "member",
+      "docs": [
+        "Proof that a wallet belongs to a group.",
+        "",
+        "PDA: `[\"member\", group, wallet]`"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "group",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "memberJoined",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "group",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
       "name": "pool",
       "docs": [
         "A group payment pool.",
@@ -1004,6 +1425,13 @@ export type Paypulse = {
       "type": {
         "kind": "struct",
         "fields": [
+          {
+            "name": "group",
+            "docs": [
+              "Group the pool was opened in. Only its members can contribute."
+            ],
+            "type": "pubkey"
+          },
           {
             "name": "organizer",
             "docs": [
@@ -1109,6 +1537,10 @@ export type Paypulse = {
         "fields": [
           {
             "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "group",
             "type": "pubkey"
           },
           {
@@ -1233,6 +1665,22 @@ export type Paypulse = {
       "value": "[99, 111, 110, 116, 114, 105, 98, 117, 116, 105, 111, 110]"
     },
     {
+      "name": "groupSeed",
+      "docs": [
+        "Seed prefix of a [`Group`](crate::state::Group) account."
+      ],
+      "type": "bytes",
+      "value": "[103, 114, 111, 117, 112]"
+    },
+    {
+      "name": "maxGroupNameLen",
+      "docs": [
+        "Longest group name the program stores, in UTF-8 bytes."
+      ],
+      "type": "u32",
+      "value": "64"
+    },
+    {
       "name": "maxNoteLen",
       "docs": [
         "Longest note a contributor can attach to a deposit, in UTF-8 bytes."
@@ -1247,6 +1695,14 @@ export type Paypulse = {
       ],
       "type": "u32",
       "value": "64"
+    },
+    {
+      "name": "memberSeed",
+      "docs": [
+        "Seed prefix of a [`Member`](crate::state::Member) account."
+      ],
+      "type": "bytes",
+      "value": "[109, 101, 109, 98, 101, 114]"
     },
     {
       "name": "minContribution",

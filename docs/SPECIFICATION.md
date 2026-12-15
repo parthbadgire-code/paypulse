@@ -29,6 +29,9 @@ read from the cluster clock.
 | IX-05 | `claim_refund()` | Any signer | Return a contributor's deposit from an expired pool. |
 | IX-06 | `cancel_pool()` | Organizer | Withdraw a pool nobody has paid into. |
 | IX-07 | `close_record()` | Contributor | Reclaim the rent of a record in a paid-out pool. |
+| IX-08 | `create_group(group_id, name, invite_key)` | Group creator | Make a group, with its creator as the first member. |
+| IX-09 | `join_group()` | New member and invite key | Make a wallet a member of a group. |
+| IX-10 | `reset_invite(invite_key)` | Group creator | Replace a group's invite key. |
 
 Checks are listed in the order the program runs them, so the first one that
 fails decides the error. Checks on the accounts themselves, marked (Anchor),
@@ -44,6 +47,7 @@ before the instruction could say why it refuses.
 | Account | Type | Notes |
 |---|---|---|
 | `organizer` | signer, writable | Pays rent for the pool and the vault. |
+| `membership` | `Member` | The organizer's membership. Its group becomes the pool's group. |
 | `recipient` | read-only | Any wallet. Stored as the settlement destination; does not sign. |
 | `usdc_mint` | SPL mint | Must be the USDC mint the program was built for. Stored on the pool. |
 | `pool` | PDA, created | `["pool", organizer, pool_id]` |
@@ -52,13 +56,16 @@ before the instruction could say why it refuses.
 
 | Check | Error |
 |---|---|
+| `membership` exists | `AccountNotInitialized` (Anchor) |
+| `membership` is the organizer's | `NotGroupMember` |
 | `usdc_mint` is USDC | `UnsupportedMint` |
 | `target_amount > 0` | `InvalidTargetAmount` |
 | `title` has a character that is not whitespace | `EmptyTitle` |
 | `title` is at most 64 bytes of UTF-8 | `TitleTooLong` |
 | `deadline > now` | `DeadlineInPast` |
 
-Effect: the pool is recorded as `Funding` with nothing contributed, under the given title. Emits `PoolCreated`.
+Effect: the pool is recorded as `Funding` with nothing contributed, under the
+given title and in the group of `membership`. Emits `PoolCreated`.
 
 ### IX-02 `contribute(amount: u64, note: String)`
 
@@ -66,6 +73,7 @@ Effect: the pool is recorded as `Funding` with nothing contributed, under the gi
 |---|---|---|
 | `contributor` | signer, writable | Pays rent for the record on their first deposit. |
 | `pool` | PDA, writable | |
+| `membership` | `Member` | The contributor's membership in `pool.group`. |
 | `pool_vault` | PDA, writable | |
 | `contributor_usdc` | token account, writable | Must hold `pool.usdc_mint` and belong to `contributor`. |
 | `contribution_record` | PDA, created if missing | `["contribution", pool, contributor]` |
@@ -73,6 +81,8 @@ Effect: the pool is recorded as `Funding` with nothing contributed, under the gi
 
 | Check | Error |
 |---|---|
+| `membership` exists | `AccountNotInitialized` (Anchor) |
+| `membership` is the contributor's, in `pool.group` | `NotGroupMember` |
 | `amount > 0` | `ZeroContributionAmount` |
 | `note` is at most 80 bytes of UTF-8 | `NoteTooLong` |
 | Pool is `Funding` | `PoolNotFunding` |
@@ -225,12 +235,82 @@ on-chain proof of having paid into the pool, and the only cost of keeping it
 is theirs. In an expired pool the record is what a refund pays out, so it
 closes with the refund and not before.
 
+### IX-08 `create_group(group_id: u64, name: String, invite_key: Pubkey)`
+
+| Account | Type | Notes |
+|---|---|---|
+| `creator` | signer, writable | Pays rent for both accounts. |
+| `group` | PDA, created | `["group", creator, group_id]` |
+| `membership` | PDA, created | `["member", group, creator]` |
+| `system_program` | program | |
+
+| Check | Error |
+|---|---|
+| `name` has a character that is not whitespace | `EmptyGroupName` |
+| `name` is at most 64 bytes of UTF-8 | `GroupNameTooLong` |
+
+Effect: the group is stored with its name and invite key, and its creator is
+its first member. Emits `GroupCreated` and `MemberJoined`.
+
+### IX-09 `join_group()`
+
+| Account | Type | Notes |
+|---|---|---|
+| `wallet` | signer, writable | The new member. Pays rent for the membership. |
+| `invite` | signer | Must be `group.invite_key`. |
+| `group` | `Group` | |
+| `membership` | PDA, created | `["member", group, wallet]` |
+| `system_program` | program | |
+
+| Check | Error |
+|---|---|
+| The wallet is not a member yet | System Program: the address is taken |
+| `invite` is `group.invite_key` | `InvalidInvite` |
+
+Effect: `wallet` is a member of `group`. Emits `MemberJoined`.
+
+The invite key signs, rather than being sent as an argument, so nothing in the
+transaction lets anyone else join.
+
+### IX-10 `reset_invite(invite_key: Pubkey)`
+
+| Account | Type | Notes |
+|---|---|---|
+| `creator` | signer | Must be `group.creator`. |
+| `group` | `Group`, writable | |
+
+| Check | Error |
+|---|---|
+| Signer is `group.creator` | `UnauthorizedCreator` |
+
+Effect: only the new key can be used to join from now on. Members stay. Emits
+`InviteReset`.
+
 ## Account data
 
-**`Pool`** (215 bytes including the 8-byte discriminator)
+**`Group`** (149 bytes including the 8-byte discriminator)
 
 | Field | Type | Meaning |
 |---|---|---|
+| `creator` | `Pubkey` | Wallet that made the group. Can only replace the invite key. |
+| `group_id` | `u64` | Identifier chosen by the creator, unique per creator. |
+| `invite_key` | `Pubkey` | Public half of the key inside the invite link. |
+| `bump` | `u8` | Bump of the group PDA. |
+| `name` | `String` (up to 64 bytes) | Never empty, fixed at creation. |
+
+**`Member`** (73 bytes including the 8-byte discriminator)
+
+| Field | Type | Meaning |
+|---|---|---|
+| `group` | `Pubkey` | Group the wallet belongs to. |
+| `wallet` | `Pubkey` | The member. |
+| `bump` | `u8` | Bump of the membership PDA. |
+
+**`Pool`** (247 bytes including the 8-byte discriminator)
+
+| Field | Type | Meaning |
+|---|---|---|
+| `group` | `Pubkey` | Group the pool was opened in. Only its members can pay in. |
 | `organizer` | `Pubkey` | Wallet that created the pool. Has no authority over the funds. |
 | `recipient` | `Pubkey` | The only wallet that can settle the pool. |
 | `usdc_mint` | `Pubkey` | Mint every deposit and payout must use. |
@@ -260,6 +340,7 @@ closes with the refund and not before.
 | `USDC_MINT` | `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, or `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` with the `devnet` feature | The only mint a pool can use. |
 | `MIN_CONTRIBUTION` | `1_000_000` (1 USDC) | Smallest deposit, unless it completes the pool. |
 | `MAX_TITLE_LEN` | 64 bytes | Longest pool title. |
+| `MAX_GROUP_NAME_LEN` | 64 bytes | Longest group name. |
 | `MAX_NOTE_LEN` | 80 bytes | Longest deposit note. |
 | `SETTLEMENT_GRACE_PERIOD` | 604,800 seconds (7 days) | Time after the deadline in which only the recipient can close a full pool. |
 
@@ -290,6 +371,11 @@ closes with the refund and not before.
 | 6020 | `PoolAlreadyCancelled` | Cancellation is attempted on a cancelled pool. |
 | 6021 | `PoolNotSettled` | A contributor tries to close their record in a pool that has not paid out: one still funding, or one that expired and will refund them instead. |
 | 6022 | `RefundAccountNotAssociated` | Someone other than the contributor sends a refund to an account that is not the contributor's associated USDC account. |
+| 6023 | `EmptyGroupName` | A group is created with an empty or whitespace-only name. |
+| 6024 | `GroupNameTooLong` | A group is created with a name longer than 64 bytes. |
+| 6025 | `NotGroupMember` | A wallet opens a pool or pays in with a membership that belongs to another wallet or another group. |
+| 6026 | `InvalidInvite` | A wallet tries to join with a key that is not the group's current invite. |
+| 6027 | `UnauthorizedCreator` | A wallet other than the group's creator tries to replace the invite. |
 
 Some refusals come from Anchor or another program rather than from this list:
 
@@ -297,6 +383,10 @@ Some refusals come from Anchor or another program rather than from this list:
   it was already refunded, fails with `AccountNotInitialized` (3012). If
   someone has since sent SOL to the closed record's address it fails with
   `AccountOwnedByWrongProgram` (3007) instead.
+- A wallet that is not a member has no membership account to pass, so opening a
+  pool or paying in fails with `AccountNotInitialized` (3012) on `membership`.
+- Joining a group twice fails in the System Program, because the membership
+  already exists.
 - A substituted account fails the constraint that pins it: `ConstraintSeeds`
   (2006) for a pool, vault or record, `ConstraintAddress` (2012) for the
   organizer or the USDC mint, `ConstraintTokenMint` (2014) or
@@ -312,12 +402,15 @@ Some refusals come from Anchor or another program rather than from this list:
 
 | Event | Emitted by | Fields |
 |---|---|---|
-| `PoolCreated` | `create_pool` | `pool`, `organizer`, `recipient`, `usdc_mint`, `pool_id`, `target_amount`, `deadline`, `title` |
+| `PoolCreated` | `create_pool` | `pool`, `group`, `organizer`, `recipient`, `usdc_mint`, `pool_id`, `target_amount`, `deadline`, `title` |
 | `ContributionMade` | `contribute` | `pool`, `contributor`, `amount`, `note`, `contributor_total`, `pool_total` |
 | `PoolSettled` | `settle_pool` | `pool`, `recipient`, `amount` |
 | `PoolExpired` | `expire_pool` | `pool`, `total_contributed` |
 | `RefundClaimed` | `claim_refund` | `pool`, `contributor`, `amount` |
 | `PoolCancelled` | `cancel_pool` | `pool`, `organizer` |
+| `GroupCreated` | `create_group` | `group`, `creator`, `group_id`, `name` |
+| `MemberJoined` | `create_group`, `join_group` | `group`, `wallet` |
+| `InviteReset` | `reset_invite` | `group` |
 
 `close_record` emits no event, and no event reports an amount burned from a
 vault. Both show in the transaction itself.
@@ -330,7 +423,7 @@ vault. Both show in the transaction itself.
 | | IX-02 | Transfer into the vault, signed by the contributor. |
 | | IX-03, IX-05 | Transfer out of the vault, signed by the pool PDA. |
 | | IX-03, IX-05, IX-06 | Burning stray tokens and closing the vault, signed by the pool PDA. |
-| System Program | IX-01, IX-02 | Creating the pool, the vault and contribution records. |
+| System Program | IX-01, IX-02, IX-08, IX-09 | Creating pools, vaults, contribution records, groups and memberships. |
 
 
 ## Requirements and tests
@@ -386,6 +479,13 @@ named after the requirement it checks.
 | REQ-43 | Behaviour | A contributor can close their record in a paid-out pool and get its rent back. No USDC moves. | IX-07 | `close_record.test.ts` |
 | REQ-44 | Refusal | Closing a record is refused for anyone but its contributor, and in any pool that has not paid out. | IX-07 | `close_record.test.ts` |
 | REQ-45 | Access | A refund sent by anyone other than the contributor is paid only into the contributor's associated USDC account. | IX-05 | `claim_refund.test.ts` |
+| REQ-46 | Behaviour | A group is stored with its name and invite key, and its creator is its first member. | IX-08 | `groups.test.ts` |
+| REQ-47 | Refusal | A group whose name is empty, only whitespace or longer than 64 bytes is refused. | IX-08 | `groups.test.ts` |
+| REQ-48 | Access | A wallet joins a group only with the signature of its current invite key, and only once. | IX-09 | `groups.test.ts` |
+| REQ-49 | Access | Only the group's creator can replace the invite key. The old key stops working and members stay. | IX-10 | `groups.test.ts` |
+| REQ-50 | Access | Only a member of a group can open a pool in it, and the pool records the group. | IX-01 | `groups.test.ts` |
+| REQ-51 | Access | Only a member of the pool's group can deposit into it. | IX-02 | `groups.test.ts` |
+| REQ-52 | Rule | Payouts and refunds do not depend on the group: a recipient need not be a member. | IX-03, IX-05 | `groups.test.ts` |
 
 ### How the rules are tested
 

@@ -22,12 +22,12 @@ export function SiteHeader() {
                 key={item.href}
                 asChild
                 variant="ghost"
-                className="max-sm:hidden"
+                className="max-md:hidden"
               >
                 <Link href={item.href}>{item.label}</Link>
               </Button>
             ))}
-            <Button asChild className="max-sm:hidden">
+            <Button asChild className="max-md:hidden">
               <Link href={routes.create}>Start a pool</Link>
             </Button>
             <WalletButton />

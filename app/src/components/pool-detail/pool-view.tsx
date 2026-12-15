@@ -3,15 +3,8 @@
 import { SearchXIcon } from "lucide-react";
 import Link from "next/link";
 import { ConnectionError } from "@/components/app/connection-error";
+import { Notice } from "@/components/app/notice";
 import { Button } from "@/components/ui/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cluster } from "@/config/cluster";
 import { routes } from "@/config/site";
@@ -40,21 +33,14 @@ function LoadedPool({ address }: { address: PublicKey }) {
 
 function PoolNotFound() {
   return (
-    <Empty className="rounded-3xl bg-foreground/8 py-14">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <SearchXIcon />
-        </EmptyMedia>
-        <EmptyTitle>No pool at this address</EmptyTitle>
-        <EmptyDescription>
-          Check the link, and that the pool was opened on {cluster.label}.
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button asChild variant="secondary">
-          <Link href={routes.pools}>Browse pools</Link>
-        </Button>
-      </EmptyContent>
-    </Empty>
+    <Notice
+      icon={SearchXIcon}
+      title="No pool at this address"
+      body={`Check the link, and that the pool was opened on ${cluster.label}.`}
+    >
+      <Button asChild variant="secondary">
+        <Link href={routes.pools}>Your pools</Link>
+      </Button>
+    </Notice>
   );
 }
