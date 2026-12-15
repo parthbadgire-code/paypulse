@@ -1,8 +1,28 @@
 use anchor_lang::prelude::*;
 
 #[event]
+pub struct GroupCreated {
+    pub group: Pubkey,
+    pub creator: Pubkey,
+    pub group_id: u64,
+    pub name: String,
+}
+
+#[event]
+pub struct MemberJoined {
+    pub group: Pubkey,
+    pub wallet: Pubkey,
+}
+
+#[event]
+pub struct InviteReset {
+    pub group: Pubkey,
+}
+
+#[event]
 pub struct PoolCreated {
     pub pool: Pubkey,
+    pub group: Pubkey,
     pub organizer: Pubkey,
     pub recipient: Pubkey,
     pub usdc_mint: Pubkey,

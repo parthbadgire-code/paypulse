@@ -70,4 +70,19 @@ pub enum PayPulseError {
 
     #[msg("A refund sent for someone else must go to their associated USDC account.")]
     RefundAccountNotAssociated,
+
+    #[msg("Group name must not be empty.")]
+    EmptyGroupName,
+
+    #[msg("Group name is longer than 64 bytes.")]
+    GroupNameTooLong,
+
+    #[msg("Only members of the group can do this.")]
+    NotGroupMember,
+
+    #[msg("This invite is not valid for the group.")]
+    InvalidInvite,
+
+    #[msg("Only the wallet that created the group can replace its invite.")]
+    UnauthorizedCreator,
 }

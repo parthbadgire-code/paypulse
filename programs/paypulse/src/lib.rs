@@ -1,6 +1,6 @@
 //! PayPulse: conditional group payments.
 //!
-//! Contributors pool USDC toward a fixed target. If the target is met, the
+//! Members of a group pool USDC toward a fixed target. If the target is met, the
 //! designated recipient claims all of it; if the deadline arrives first, each
 //! contributor gets their own deposit back. The organizer never has custody.
 
@@ -21,7 +21,7 @@ declare_id!("ESojaci83vnvNHYboJEuE2RPnZneC9yX6q7zMUPDuF1n");
 pub mod paypulse {
     use super::*;
 
-    /// IX-01: open a titled pool with a target, a deadline and a recipient.
+    /// IX-01: open a titled pool in a group, with a target, a deadline and a recipient.
     pub fn create_pool(
         ctx: Context<CreatePool>,
         pool_id: u64,
@@ -65,5 +65,26 @@ pub mod paypulse {
     /// has paid out.
     pub fn close_record(ctx: Context<CloseRecord>) -> Result<()> {
         ctx.accounts.close_record()
+    }
+
+    /// IX-08: open a named group with the signer as its first member.
+    pub fn create_group(
+        ctx: Context<CreateGroup>,
+        group_id: u64,
+        name: String,
+        invite_key: Pubkey,
+    ) -> Result<()> {
+        ctx.accounts
+            .create_group(group_id, name, invite_key, &ctx.bumps)
+    }
+
+    /// IX-09: join a group with the key from its invite link.
+    pub fn join_group(ctx: Context<JoinGroup>) -> Result<()> {
+        ctx.accounts.join_group(&ctx.bumps)
+    }
+
+    /// IX-10: let the creator replace a group's invite key.
+    pub fn reset_invite(ctx: Context<ResetInvite>, invite_key: Pubkey) -> Result<()> {
+        ctx.accounts.reset_invite(invite_key)
     }
 }

@@ -24,6 +24,8 @@ pub enum PoolStatus {
 #[account]
 #[derive(InitSpace)]
 pub struct Pool {
+    /// Group the pool was opened in. Only its members can contribute.
+    pub group: Pubkey,
     /// Wallet that created the pool. It has no authority over the funds.
     pub organizer: Pubkey,
     /// Only wallet that can settle the pool.

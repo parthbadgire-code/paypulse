@@ -4,7 +4,7 @@ use anchor_spl::token::{transfer, Token, TokenAccount, Transfer};
 use crate::constants::{CONTRIBUTION_SEED, MAX_NOTE_LEN, MIN_CONTRIBUTION, POOL_SEED, VAULT_SEED};
 use crate::errors::PayPulseError;
 use crate::events::ContributionMade;
-use crate::state::{ContributionRecord, Pool};
+use crate::state::{ContributionRecord, Member, Pool};
 
 #[derive(Accounts)]
 pub struct Contribute<'info> {
@@ -17,6 +17,13 @@ pub struct Contribute<'info> {
         bump = pool.bump
     )]
     pub pool: Account<'info, Pool>,
+
+    /// Proves the contributor belongs to the pool's group.
+    #[account(
+        constraint = membership.proves(contributor.key(), pool.group)
+            @ PayPulseError::NotGroupMember
+    )]
+    pub membership: Account<'info, Member>,
 
     /// CHECK: The pool's vault, pinned by its seeds. See `custody`.
     #[account(

@@ -12,6 +12,14 @@ pub const USDC_MINT: Pubkey = pubkey!("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDn
 #[constant]
 pub const MIN_CONTRIBUTION: u64 = 1_000_000;
 
+/// Seed prefix of a [`Group`](crate::state::Group) account.
+#[constant]
+pub const GROUP_SEED: &[u8] = b"group";
+
+/// Seed prefix of a [`Member`](crate::state::Member) account.
+#[constant]
+pub const MEMBER_SEED: &[u8] = b"member";
+
 /// Seed prefix of a [`Pool`](crate::state::Pool) account.
 #[constant]
 pub const POOL_SEED: &[u8] = b"pool";
@@ -23,6 +31,10 @@ pub const VAULT_SEED: &[u8] = b"vault";
 /// Seed prefix of a [`ContributionRecord`](crate::state::ContributionRecord) account.
 #[constant]
 pub const CONTRIBUTION_SEED: &[u8] = b"contribution";
+
+/// Longest group name the program stores, in UTF-8 bytes.
+#[constant]
+pub const MAX_GROUP_NAME_LEN: u32 = 64;
 
 /// Longest pool title the program stores, in UTF-8 bytes.
 #[constant]
